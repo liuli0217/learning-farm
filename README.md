@@ -34,19 +34,24 @@ npm run self-test
 
 `self-test` 需要本机安装 Chrome/Chromium。
 
-## 部署到 Cloudflare Pages
+## 部署到 Cloudflare
 
-仓库根目录就是应用目录，因此构建配置为：
+仓库根目录就是应用目录。
 
-- Root directory: 留空（仓库根目录）
-- Build command: `npm ci && npm run build`
-- Build output directory: `dist`
-- Environment variable: `NODE_VERSION=20`
+### Workers 静态资源（新控制台推荐）
+
+1. Cloudflare Dashboard → `Compute` → `Workers & Pages` → `Create application` → `Import a repository`。
+2. 选择本仓库，项目名填 `learning-farm`。
+3. 构建命令：`npm ci && npm run build`
+4. 部署命令：`npx wrangler deploy`
+5. 可选环境变量：`NODE_VERSION=20`（仓库已有 `.nvmrc`）。
+6. 点部署。`wrangler.jsonc` 已将 `dist/` 配置为静态资源目录。
+
+### Pages（如果控制台仍提供该入口）
+
+- Root directory：留空
+- Build command：`npm ci && npm run build`
+- Build output directory：`dist`
+- Environment variable：`NODE_VERSION=20`
 
 也可以先构建，再直接上传 `dist/`。
-
-## 目录
-
-- `src/` — React UI、Phaser 场景、调度器与经济系统
-- `MECHANICS.md` — 机制与数值表
-- `run.mjs` — 本地游玩、截图和自测试入口
