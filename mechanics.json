@@ -1,0 +1,343 @@
+{
+  "version": 1,
+  "values": [
+    {
+      "name": "ease 初始值",
+      "group": "scheduler",
+      "value": 2.5,
+      "source": "请求 §三 «ease … 初始 2.5»"
+    },
+    {
+      "name": "ease 下限",
+      "group": "scheduler",
+      "value": 1.3,
+      "source": "请求 §三"
+    },
+    {
+      "name": "ease 上限",
+      "group": "scheduler",
+      "value": 3.5,
+      "source": "请求 §三"
+    },
+    {
+      "name": "记住(good) ease 变化",
+      "group": "scheduler",
+      "value": 0.1,
+      "source": "请求 §三 表格"
+    },
+    {
+      "name": "模糊(hard) ease 变化",
+      "group": "scheduler",
+      "value": 0.15,
+      "source": "请求 §三 表格"
+    },
+    {
+      "name": "忘记(forgot) ease 变化",
+      "group": "scheduler",
+      "value": 0.2,
+      "source": "请求 §三 表格"
+    },
+    {
+      "name": "good 首次间隔",
+      "group": "scheduler",
+      "value": 1,
+      "unit": "天",
+      "source": "请求 §三 «首次间隔 1 天»"
+    },
+    {
+      "name": "good 第二次间隔",
+      "group": "scheduler",
+      "value": 3,
+      "unit": "天",
+      "source": "请求 §三 «第二次 3 天»"
+    },
+    {
+      "name": "hard 间隔倍数",
+      "group": "scheduler",
+      "value": 1.3,
+      "source": "请求 §三 «hard：interval × 1.3»"
+    },
+    {
+      "name": "forgot 间隔",
+      "group": "scheduler",
+      "value": 1,
+      "unit": "天",
+      "source": "请求 §三 «forgot：重置为 1»"
+    },
+    {
+      "name": "间隔上限",
+      "group": "scheduler",
+      "value": 365,
+      "unit": "天",
+      "estimated": true
+    },
+    {
+      "name": "判定犹豫的答题时间",
+      "group": "scheduler",
+      "value": 12000,
+      "unit": "ms",
+      "estimated": true,
+      "source": ""
+    },
+    {
+      "name": "看了提示判 hard",
+      "group": "scheduler",
+      "value": true,
+      "source": "请求 §三 «看了提示»"
+    },
+    {
+      "name": "作物阶段数",
+      "group": "crops",
+      "value": 4,
+      "source": "请求 §三 映射表（§一 文字只写三阶段，取 §三）"
+    },
+    {
+      "name": "成熟阶段",
+      "group": "crops",
+      "value": 3,
+      "source": "请求 §三 «reps ≥ 3 → 成熟»"
+    },
+    {
+      "name": "作物死亡",
+      "group": "crops",
+      "value": false,
+      "source": "请求 §一 «作物永远不会死»"
+    },
+    {
+      "name": "地块数",
+      "group": "crops",
+      "value": 6,
+      "unit": "块",
+      "estimated": true
+    },
+    {
+      "name": "初始积分",
+      "group": "economy",
+      "value": 60,
+      "estimated": true,
+      "source": "请求 §二 第 2 天用「初始赠送的积分」买了栅栏 ⇒ 初始 ≥ 栅栏价"
+    },
+    {
+      "name": "初始种子",
+      "group": "economy",
+      "value": 3,
+      "unit": "颗",
+      "estimated": true,
+      "source": "请求 «种下消耗 1 颗种子» 未给初始数量"
+    },
+    {
+      "name": "种下消耗种子",
+      "group": "economy",
+      "value": 1,
+      "unit": "颗",
+      "source": "请求 §一 步骤 1"
+    },
+    {
+      "name": "收获积分",
+      "group": "economy",
+      "value": 50,
+      "source": "请求 §二 第 7 天 «获得 50 农场积分»"
+    },
+    {
+      "name": "收获种子",
+      "group": "economy",
+      "value": 1,
+      "unit": "颗",
+      "estimated": true,
+      "source": "保证收获后能继续种"
+    },
+    {
+      "name": "收获小测题数",
+      "group": "economy",
+      "value": 3,
+      "unit": "题",
+      "source": "请求 §一 步骤 4"
+    },
+    {
+      "name": "种子用完的兜底",
+      "group": "economy",
+      "value": 1,
+      "unit": "颗",
+      "estimated": true,
+      "source": "无作物且无种子时补 1 颗，防止孩子卡死"
+    },
+    {
+      "name": "种子价格",
+      "group": "shop",
+      "value": 25,
+      "unit": "积分",
+      "estimated": true,
+      "source": "请求未提能否买种子；定价低于一次收获的 50 积分，让孩子缺种子时不至于卡死"
+    },
+    {
+      "name": "栅栏价格",
+      "group": "shop",
+      "value": 40,
+      "unit": "积分",
+      "estimated": true,
+      "source": "请求 §二 第 2 天用初始积分买得到 ⇒ 价格 ≤ 初始积分"
+    },
+    {
+      "name": "栅栏上限",
+      "group": "shop",
+      "value": 3,
+      "unit": "个",
+      "estimated": true
+    },
+    {
+      "name": "花坛价格",
+      "group": "shop",
+      "value": 60,
+      "unit": "积分",
+      "estimated": true
+    },
+    {
+      "name": "花坛上限",
+      "group": "shop",
+      "value": 3,
+      "unit": "个",
+      "estimated": true
+    },
+    {
+      "name": "小路灯价格",
+      "group": "shop",
+      "value": 80,
+      "unit": "积分",
+      "estimated": true,
+      "source": "请求 §二 第 7 天用 50 积分 + 余额买了路灯"
+    },
+    {
+      "name": "小路灯上限",
+      "group": "shop",
+      "value": 2,
+      "unit": "个",
+      "estimated": true
+    },
+    {
+      "name": "动物窝价格",
+      "group": "shop",
+      "value": 120,
+      "unit": "积分",
+      "estimated": true
+    },
+    {
+      "name": "动物窝上限",
+      "group": "shop",
+      "value": 1,
+      "unit": "个",
+      "estimated": true
+    },
+    {
+      "name": "画布宽度",
+      "group": "display",
+      "value": 800,
+      "unit": "px",
+      "source": "请求 §四.6"
+    },
+    {
+      "name": "画布高度",
+      "group": "display",
+      "value": 600,
+      "unit": "px",
+      "source": "请求 §四.6"
+    },
+    {
+      "name": "农夫走路速度",
+      "group": "movement",
+      "value": 190,
+      "unit": "px/s",
+      "estimated": true,
+      "source": "让 800 px 宽的地块走起来不着急"
+    },
+    {
+      "name": "活动范围左",
+      "group": "movement",
+      "value": 80,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "活动范围右",
+      "group": "movement",
+      "value": 720,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "活动范围上",
+      "group": "movement",
+      "value": 168,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "活动范围下",
+      "group": "movement",
+      "value": 505,
+      "unit": "px",
+      "estimated": true
+    },
+    {
+      "name": "浇水/收获的交互距离",
+      "group": "movement",
+      "value": 130,
+      "unit": "px",
+      "estimated": true,
+      "source": "更远则先走过去"
+    },
+    {
+      "name": "键位",
+      "group": "controls",
+      "value": "方向键 / WASD 移动，空格 或 E 交互",
+      "estimated": true
+    },
+    {
+      "name": "触摸",
+      "group": "controls",
+      "value": "点地块：走过去并互动",
+      "estimated": true,
+      "source": "请求 §一 «点一下地块»"
+    },
+    {
+      "name": "答题输入",
+      "group": "controls",
+      "value": "屏幕数字键盘 0–9 / . ⌫",
+      "estimated": true,
+      "source": "请求 §四.4 题型 input；键盘而非选择题"
+    },
+    {
+      "name": "每按一次过夜推进的天数",
+      "group": "time",
+      "value": 1,
+      "unit": "天",
+      "estimated": true,
+      "source": "否则一次坐着的检查看不到 7 天的闭环"
+    },
+    {
+      "name": "知识点数量",
+      "group": "content",
+      "value": 14,
+      "unit": "个",
+      "source": "请求 §四.4 «10–20 个知识点»"
+    },
+    {
+      "name": "每个知识点的变式",
+      "group": "content",
+      "value": 4,
+      "unit": "个",
+      "source": "请求 §四.4 «每个知识点 3–5 个变式»"
+    },
+    {
+      "name": "存档 key",
+      "group": "save",
+      "value": "subject-farm.save.v1",
+      "source": "请求 §四.2"
+    },
+    {
+      "name": "存档 version",
+      "group": "save",
+      "value": 1,
+      "source": "请求 §四.2"
+    }
+  ]
+}

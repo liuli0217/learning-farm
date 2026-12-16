@@ -1,0 +1,27 @@
+{
+  "name": "subject-farm",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "小小学科农场 — A stage single-player spaced-repetition farm (Phaser 3 + TypeScript + Vite)",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "check": "node check-sheet.mjs",
+    "typecheck": "tsc --noEmit",
+    "play": "node run.mjs",
+    "screenshot": "node run.mjs --screenshot shots/screenshot.png",
+    "self-test": "node run.mjs --self-test shots/self-test.json"
+  },
+  "dependencies": {
+    "phaser": "3.90.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.4",
+    "typescript": "5.6.3",
+    "vite": "5.4.11"
+  }
+}

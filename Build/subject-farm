@@ -1,0 +1,12 @@
+#!/bin/sh
+# The program Craft Anything starts for this build (app/Build/<name>, no extension, executable).
+# It takes the two options the brief asks for and passes anything else straight through:
+#
+#   ./Build/subject-farm --screenshot <file.png>   draw ~120 frames, save the screen, exit
+#   ./Build/subject-farm --self-test  <file.json>  play the core loop, write the report, exit
+#
+# Everything real happens in ../run.mjs: it serves ../dist, starts a headless Chrome and lets
+# the page step the game's own Phaser loop by hand, so a run is frame-exact.
+set -e
+cd "$(dirname "$0")/.."
+exec node run.mjs "$@"
