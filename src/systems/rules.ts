@@ -52,6 +52,36 @@ export const RULES = {
   reach: 130,
   /** Each press of the "sleep" button moves the farm clock this many days. */
   daysPerSleep: 1,
+
+  // --- multi-subject farms and levels (design doc §3, §4) ---
+  /** A farm's score: harvests count once, mastered plants count twice (§4.1). */
+  harvestWeight: 1,
+  masteryWeight: 2,
+  /** One plant's contribution is capped, so one long-lived card can't carry a farm (§4.1). */
+  masteryRepCap: 5,
+  /** A plant contributes min(reps, cap) × ease / this. */
+  masteryEaseDiv: 2.5,
+  /** Level 1 is free; levels 2-12 need farm_score above these thresholds (§4.2). */
+  levelThresholds: [0, 5, 15, 30, 50, 80, 120, 170, 230, 300, 380, 470],
+
+  // --- comprehensive farm readiness (design doc §5.3) ---
+  /** Main path: two subject farms at this level… */
+  unlockLevel: 4,
+  /** …each with this many harvested knowledge points… */
+  unlockHarvested: 6,
+  /** …and this retention (correct share of recent due reviews)… */
+  unlockRetention: 0.6,
+  /** …plus the mixed readiness check scoring at least this share. */
+  unlockCheckPass: 0.8,
+  /** The readiness check is this many mixed questions. */
+  readinessQuestions: 5,
+  /** Alternate path for a one-sided student: one subject far ahead, the other started (§5.3). */
+  altMainLevel: 7,
+  altOtherLevel: 3,
+  altMainHarvested: 6,
+  altOtherHarvested: 4,
+  /** Recent due reviews that count towards retention; older answers are forgotten on purpose. */
+  retentionWindow: 20,
 } as const;
 
 export const QUALITY_LABEL: Record<Quality, string> = {

@@ -110,11 +110,11 @@ export function dimBackdrop(scene: Phaser.Scene): Phaser.GameObjects.Rectangle {
 }
 
 /** The cream panel every overlay sits in. */
-export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number): Phaser.GameObjects.Graphics {
+export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, fill: number = C.cream): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics();
   g.fillStyle(0x000000, 0.18);
   g.fillRoundedRect(x + 6, y + 8, w, h, 22);
-  g.fillStyle(C.cream, 1);
+  g.fillStyle(fill, 1);
   g.fillRoundedRect(x, y, w, h, 22);
   g.lineStyle(3, C.creamEdge, 1);
   g.strokeRoundedRect(x, y, w, h, 22);

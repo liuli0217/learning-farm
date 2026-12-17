@@ -4,6 +4,7 @@ import { isAnswerCorrect } from '../systems/AnswerCheck';
 import { RULES } from '../systems/rules';
 import type { FarmStore } from '../systems/FarmStore';
 import { C, HEX, label, makeButton, panel } from '../ui/theme';
+import { answerInput } from '../ui/answerInput';
 
 interface HarvestData {
   plotIndex: number;
@@ -71,7 +72,25 @@ export class HarvestScene extends Phaser.Scene {
     makeButton(this, 640, 566, 200, 44, '提交', () => this.submit(), { fill: 0xd8f0d4 }).container.setDepth(20);
 
     this.input.keyboard?.on('keydown', (ev: KeyboardEvent) => this.onKey(ev));
-    this.events.once('shutdown', () => this.input.keyboard?.removeAllListeners('keydown'));
+    answerInput.open({
+      id: `harvest-${this.plotIndex}`,
+      label: '收获小测答案',
+      value: this.typed,
+      inputMode: 'text',
+      onChange: (value) => {
+        this.typed = value;
+        this.refreshEntry();
+      },
+      onSubmit: (value) => {
+        this.typed = value;
+        this.submit();
+      },
+      onCancel: () => gameContext.backToFarm(),
+    });
+    this.events.once('shutdown', () => {
+      this.input.keyboard?.removeAllListeners('keydown');
+      answerInput.close(`harvest-${this.plotIndex}`);
+    });
 
     this.nextQuestion();
   }
@@ -89,12 +108,14 @@ export class HarvestScene extends Phaser.Scene {
         if (k === '⌫') this.typed = this.typed.slice(0, -1);
         else if (k === '清空') this.typed = '';
         else this.typed += k;
+        answerInput.update(this.typed);
         this.refreshEntry();
       }, { fill: 0xfffdf5, fontSize: 20 }).container.setDepth(10);
     });
   }
 
   private onKey(ev: KeyboardEvent): void {
+    if (document.activeElement instanceof HTMLInputElement) return;
     if (this.done) {
       if (ev.key === 'Enter') gameContext.backToFarm();
       return;
@@ -113,6 +134,7 @@ export class HarvestScene extends Phaser.Scene {
 
   private refreshEntry(): void {
     this.entryText.setText(this.typed || ' ');
+    answerInput.update(this.typed);
   }
 
   typeAnswer(text: string): void {
@@ -179,8 +201,7 @@ export class HarvestScene extends Phaser.Scene {
 
     // Wrong: no failure state — retype it right and the quiz carries on.
     const plot = this.store.plotAt(this.plotIndex);
-    if (plot) plot.hasBug = true;
-    this.store.persist();
+    if (plot) this.store.markBug(this.plotIndex);
     this.correctionMode = true;
     this.feedback.setText(`「${this.current.answer}」才是对的。把它订正一遍，虫子就会飞走。`);
     this.feedback.setColor(HEX(C.petalDark));

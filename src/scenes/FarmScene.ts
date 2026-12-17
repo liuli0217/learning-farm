@@ -4,12 +4,15 @@ import { CARD_BY_ID } from '../data/knowledgeCards';
 import { RULES } from '../systems/rules';
 import { C, FONT, label, makeButton, HEX } from '../ui/theme';
 import { gameContext } from '../game/context';
+import { subjectInfo } from '../data/subjects';
+import { unlocksForLevel } from '../systems/Progression';
 
 interface PlotView {
   index: number;
   x: number;
   y: number;
   container: Phaser.GameObjects.Container;
+  soil: Phaser.GameObjects.Image;
   crop: Phaser.GameObjects.Image;
   badge: Phaser.GameObjects.Container;
   drop: Phaser.GameObjects.Image;
@@ -45,14 +48,21 @@ export class FarmScene extends Phaser.Scene {
     day: Phaser.GameObjects.Text;
     todo: Phaser.GameObjects.Text;
     total: Phaser.GameObjects.Text;
+    level: Phaser.GameObjects.Text;
   };
   private toastBox!: Phaser.GameObjects.Container;
   private toastText!: Phaser.GameObjects.Text;
   private toastTimer?: Phaser.Time.TimerEvent;
   /** Visible day/night tint: evening after the student sleeps, back to day on the real clock. */
   private nightLayer!: Phaser.GameObjects.Rectangle;
+  /** The field itself, repainted whenever the subject changes. */
+  private groundGfx!: Phaser.GameObjects.Graphics;
+  private badgeGfx!: Phaser.GameObjects.Graphics;
+  /** Which subject's palette is on screen right now. */
+  private paintedSubject = '';
   private interactedThisFrame = false;
   private habitat!: Phaser.GameObjects.Container;
+  private greenhouseBtn?: Phaser.GameObjects.Container;
 
   constructor() {
     super('Farm');
@@ -64,8 +74,10 @@ export class FarmScene extends Phaser.Scene {
     this.plots = [];
     this.farmerTarget = null;
     this.pendingPlot = null;
-    this.cameras.main.setBackgroundColor(HEX(C.grass));
+    this.groundGfx = this.add.graphics();
     this.drawGround();
+    this.nightLayer = this.add.rectangle(400, 300, 800, 600, 0x1a2450, 0).setOrigin(0.5).setDepth(60);
+    this.paintedSubject = this.store.subject;
     this.drawHud();
     this.buildPlots();
     this.buildDecorations();
@@ -103,17 +115,29 @@ export class FarmScene extends Phaser.Scene {
 
   // --- drawing -----------------------------------------------------------------
 
+  /**
+   * Paint the field in the current subject's palette. The ground is the largest area on
+   * screen, so it is what makes 数学 / 英语 / 科学 tell apart at a glance.
+   */
   private drawGround(): void {
-    const g = this.add.graphics();
-    g.fillStyle(C.grass, 1);
+    const info = subjectInfo(this.store.subject);
+    const g = this.groundGfx;
+    g.clear();
+    this.cameras.main.setBackgroundColor(HEX(info.sky));
+    // Sky above the fence.
+    g.fillStyle(info.sky, 1);
     g.fillRect(0, 0, RULES.worldWidth, RULES.worldHeight);
-    // soft bands + tufts so the field isn't a flat colour
-    g.fillStyle(C.grassDark, 0.22);
-    for (let y = 130; y < 600; y += 52) g.fillRect(0, y, 800, 22);
-    g.fillStyle(C.grassLight, 0.5);
+    g.fillStyle(info.groundLight, 0.55);
+    g.fillRect(0, 112, RULES.worldWidth, 20);
+    // The field, then soft bands + tufts so it isn't a flat colour.
+    g.fillStyle(info.ground, 1);
+    g.fillRect(0, 130, RULES.worldWidth, RULES.worldHeight - 130);
+    g.fillStyle(info.groundDark, 0.22);
+    for (let y = 148; y < 600; y += 52) g.fillRect(0, y, 800, 22);
+    g.fillStyle(info.groundLight, 0.5);
     for (let i = 0; i < 90; i++) {
       const x = (i * 97) % 800;
-      const y = 140 + ((i * 61) % 440);
+      const y = 150 + ((i * 61) % 430);
       g.fillTriangle(x, y, x + 4, y - 8, x + 8, y);
     }
     // path at the entrance
@@ -132,7 +156,25 @@ export class FarmScene extends Phaser.Scene {
       g.fillStyle(0xa2743f, 1);
       g.fillRoundedRect(x + 3, 124, 3, 38, 2);
     }
-    this.nightLayer = this.add.rectangle(400, 300, 800, 600, 0x1a2450, 0).setOrigin(0.5).setDepth(60);
+  }
+
+  /**
+   * The level badge doubles as the "which farm am I on" sign: its outline takes the subject's
+   * accent and the dot is the farm's ground and flower colours.
+   */
+  private drawBadge(): void {
+    const g = this.badgeGfx;
+    if (!g) return;
+    const info = subjectInfo(this.store.subject);
+    g.clear();
+    g.fillStyle(0xffffff, 0.9);
+    g.fillRoundedRect(322, 17, 132, 48, 12);
+    g.lineStyle(3, info.accent, 0.9);
+    g.strokeRoundedRect(322, 17, 132, 48, 12);
+    g.fillStyle(info.ground, 1);
+    g.fillCircle(340, 41, 8);
+    g.fillStyle(info.petal, 1);
+    g.fillCircle(340, 41, 4);
   }
 
   private drawHud(): void {
@@ -150,8 +192,20 @@ export class FarmScene extends Phaser.Scene {
       day: label(this, 268, 41, '第 1 天', 22, C.inkSoft).setOrigin(0, 0.5).setDepth(51),
       todo: label(this, 470, 32, '', 17, C.inkSoft).setOrigin(0, 0.5).setDepth(51),
       total: label(this, 470, 52, '', 15, C.inkSoft).setOrigin(0, 0.5).setDepth(51),
+      level: label(this, 388, 41, 'Lv.1', 22, C.ink, { fontStyle: 'bold' }).setOrigin(0.5).setDepth(51),
     };
     this.add.image(142, 41, 'seedbag').setDepth(51);
+
+    // Which farm is this, and how far along is it (design doc §4): a badge that is also the
+    // way into the subject picker, so a second farm is always one click away.
+    this.badgeGfx = this.add.graphics().setDepth(51);
+    this.drawBadge();
+    this.add
+      .text(388, 58, '', { fontSize: '11px', color: '#8a7c6a' })
+      .setOrigin(0.5, 0)
+      .setDepth(51)
+      .setName('subjectHint');
+    makeButton(this, 700, 41, 148, 40, '换科目 / 新农场', () => gameContext.openOverlay('subjects'), { fill: 0xfff8e9, fontSize: 15 }).container.setDepth(52);
 
     // Bottom bar buttons.
     makeButton(this, 92, 566, 148, 44, '种子袋', () => this.openSeedBag(), { fill: 0xfff8e9 }).container.setDepth(52);
@@ -159,6 +213,14 @@ export class FarmScene extends Phaser.Scene {
     makeButton(this, 408, 566, 148, 44, '作物图鉴', () => this.openAlbum(), { fill: 0xfff8e9 }).container.setDepth(52);
     makeButton(this, 566, 566, 130, 44, '睡觉 ▸ 明天', () => this.sleep(), { fill: 0xe9f4dc }).container.setDepth(52);
     makeButton(this, 716, 566, 128, 44, '说明 / 设置', () => this.openHelp(), { fill: 0xfff8e9 }).container.setDepth(52);
+    this.greenhouseBtn = makeButton(this, 700, 90, 148, 40, '温室保鲜 +3 天', () => {
+      const target = this.store.farm.plots.findIndex((p) => p && !p.hasBug && p.cropStage < RULES.stageRipe);
+      if (target < 0) {
+        this.toast('现在没有可以放进温室的作物。');
+        return;
+      }
+      this.toast(this.store.preserve(target).message);
+    }, { fill: 0xdff3e5, fontSize: 14 }).container.setDepth(52).setVisible(false);
   }
 
   private buildPlots(): void {
@@ -168,7 +230,7 @@ export class FarmScene extends Phaser.Scene {
       const x = GRID_LEFT + col * (PLOT_W + GAP_X) + PLOT_W / 2;
       const y = GRID_TOP + row * (PLOT_H + GAP_Y) + PLOT_H / 2;
 
-      const soil = this.add.image(0, 0, 'plot');
+      const soil = this.add.image(0, 0, `plot_${subjectInfo(this.store.subject).id}`);
       const crop = this.add.image(0, -22, 'crop_seed').setOrigin(0.5, 1).setVisible(false);
       const ring = this.add.graphics();
       const drop = this.add.image(0, -92, 'drop').setVisible(false);
@@ -187,7 +249,7 @@ export class FarmScene extends Phaser.Scene {
       container.on('pointerover', () => this.hoverPlot(i, true));
       container.on('pointerout', () => this.hoverPlot(i, false));
 
-      this.plots.push({ index: i, x, y, container, crop, badge: container, drop, ripe, bug, name, due, ring });
+      this.plots.push({ index: i, x, y, container, soil, crop, badge: container, drop, ripe, bug, name, due, ring });
     }
     this.refreshPlots();
   }
@@ -202,7 +264,7 @@ export class FarmScene extends Phaser.Scene {
     this.habitat.removeAll(true);
     const g = this.add.graphics();
     const counts: Record<string, number> = {};
-    for (const d of this.store.data.farm.decorations) counts[d] = (counts[d] ?? 0) + 1;
+    for (const d of this.store.farm.decorations) counts[d] = (counts[d] ?? 0) + 1;
 
     const fenceN = counts['fence'] ?? 0;
     for (let i = 0; i < fenceN; i++) {
@@ -282,23 +344,35 @@ export class FarmScene extends Phaser.Scene {
   // --- state → picture ----------------------------------------------------------
 
   private refreshPlots(): void {
+    // Switching farms changes the field, the soil and the badge, not just the crops.
+    if (this.store.subject !== this.paintedSubject) {
+      this.paintedSubject = this.store.subject;
+      this.drawGround();
+      for (const v of this.plots) v.soil.setTexture(`plot_${this.paintedSubject}`);
+      this.drawBadge();
+    }
     for (const view of this.plots) {
+      const unlocked = view.index < this.store.unlocks().plotCount;
       const plot = this.store.plotAt(view.index);
       view.ring.clear();
+      view.container.setAlpha(unlocked ? 1 : 0.55);
       if (!plot) {
         view.crop.setVisible(false);
         view.drop.setVisible(false);
         view.ripe.setVisible(false);
         view.bug.setVisible(false);
         view.name.setText('');
-        view.due.setText('空地');
-        view.due.setColor('#f3e5cd');
+        view.due.setText(unlocked ? '空地' : `Lv.2 解锁第 ${view.index + 1} 块`);
+        view.due.setColor(unlocked ? '#f3e5cd' : '#6e6253');
         continue;
       }
       const card = CARD_BY_ID[plot.knowledgeId];
       view.name.setText(card?.topic ?? '作物');
-      const texture = plot.cropStage >= 3 ? 'crop_ripe' : plot.cropStage === 2 ? 'crop_bud' : plot.cropStage === 1 ? 'crop_sprout' : 'crop_seed';
+      const stage = plot.cropStage >= 3 ? 'ripe' : plot.cropStage === 2 ? 'bud' : plot.cropStage === 1 ? 'sprout' : 'seed';
+      const texture = `crop_${stage}_${this.store.subject}`;
       view.crop.setTexture(texture).setVisible(true);
+      if (this.store.unlocks().alternateCrop) view.crop.setTint(subjectInfo(this.store.subject).petal);
+      else view.crop.clearTint();
       const need = this.store.needAt(view.index);
       view.drop.setVisible(need === 'water');
       view.ripe.setVisible(need === 'harvest');
@@ -315,12 +389,19 @@ export class FarmScene extends Phaser.Scene {
 
   private refreshHud(): void {
     const d = this.store.data;
-    this.hud.coins.setText(String(d.farm.coins));
-    this.hud.seeds.setText(String(d.farm.seeds));
+    const farm = this.store.farm;
+    this.hud.coins.setText(String(farm.coins));
+    this.hud.seeds.setText(String(farm.seeds));
     this.hud.day.setText(`第 ${this.store.dayNumber} 天`);
     const ready = this.store.readyCount;
     this.hud.todo.setText(ready > 0 ? `有 ${ready} 块地等你（水滴 / 收获）` : '地里都在长，按「睡觉」到明天');
-    this.hud.total.setText(`收获 ${Object.values(d.farm.harvests).reduce((a, b) => a + b, 0)} 个作物 · 玩了 ${Math.round(d.totalPlayTime / 60)} 分钟`);
+    const lv = this.store.levelOf(farm);
+    this.hud.level.setText(`Lv.${lv.level}`);
+    this.greenhouseBtn?.setVisible(unlocksForLevel(lv.level).greenhouse);
+    const hint = this.children.getByName('subjectHint') as Phaser.GameObjects.Text | null;
+    hint?.setText(this.store.subjectName);
+    hint?.setColor(HEX(subjectInfo(this.store.subject).accent));
+    this.hud.total.setText(`收获 ${Object.values(farm.harvests).reduce((a, b) => a + b, 0)} 个作物 · 玩了 ${Math.round(d.totalPlayTime / 60)} 分钟`);
     this.nightLayer.setAlpha(this.store.data.dayOffset > 0 ? 0.12 : 0);
   }
 
@@ -351,6 +432,10 @@ export class FarmScene extends Phaser.Scene {
 
   private clickPlot(i: number): void {
     if (this.covered()) return;
+    if (i >= this.store.unlocks().plotCount) {
+      this.toast('这块地要到 Lv.2 才解锁，先照顾好第一排。');
+      return;
+    }
     const view = this.plots[i];
     const plot = this.store.plotAt(i);
     const near = Phaser.Math.Distance.Between(this.farmer.x, this.farmer.y, view.x, view.y) <= RULES.reach;
@@ -388,6 +473,10 @@ export class FarmScene extends Phaser.Scene {
 
   /** What clicking a plot does, by what it needs. Public so --self-test can drive it exactly. */
   actOnPlot(i: number): boolean {
+    if (i >= this.store.unlocks().plotCount) {
+      this.toast('这块地要到 Lv.2 才解锁，先照顾好第一排。');
+      return false;
+    }
     const plot = this.store.plotAt(i);
     if (!plot) {
       this.openSeedBag();

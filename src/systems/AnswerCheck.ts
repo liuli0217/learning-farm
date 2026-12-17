@@ -5,11 +5,14 @@
  */
 
 const FULL_WIDTH_DIGITS = /[０-９．／－＋]/g;
+const FULL_WIDTH_ASCII = /[\uFF01-\uFF5E]/g;
 
 /** Normalise typing: full-width → half-width, no spaces, no trailing question mark. */
 export function normalizeAnswer(s: string): string {
   return s
     .replace(FULL_WIDTH_DIGITS, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(FULL_WIDTH_ASCII, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .toLowerCase()
     .replace(/[\s　]/g, '')
     .replace(/[?？。]$/, '')
     .replace(/，/g, ',');

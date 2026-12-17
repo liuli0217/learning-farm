@@ -40,5 +40,13 @@ export default defineConfig({
     // One file: a classic script cannot import a sibling chunk.
     rollupOptions: { output: { inlineDynamicImports: true } },
   },
-  server: { host: true },
+  server: {
+    host: true,
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: false,
+      },
+    },
+  },
 });

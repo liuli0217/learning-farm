@@ -7,7 +7,7 @@ import type Phaser from 'phaser';
 import { FarmStore } from '../systems/FarmStore';
 import { defaultSave, saveSystem } from '../systems/SaveSystem';
 
-export type OverlayId = 'seedbag' | 'shop' | 'album' | 'help' | 'intro';
+export type OverlayId = 'seedbag' | 'shop' | 'album' | 'help' | 'intro' | 'subjects' | 'comprehensive' | 'readiness' | 'project';
 
 export interface ReviewRequest {
   plotIndex: number;
@@ -94,8 +94,8 @@ class GameContext {
     this.putOnTop('Harvest', { plotIndex } satisfies HarvestRequest);
   }
 
-  openOverlay(id: OverlayId): void {
-    this.putOnTop('Overlay', { id });
+  openOverlay(id: OverlayId, data: Record<string, unknown> = {}): void {
+    this.putOnTop('Overlay', { id, ...data });
   }
 
   /** Close whatever is on top and put the farm back in front (the farm's own state is kept). */

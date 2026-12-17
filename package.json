@@ -5,6 +5,7 @@
   "type": "module",
   "description": "小小学科农场 — A stage single-player spaced-repetition farm (Phaser 3 + TypeScript + Vite)",
   "scripts": {
+    "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "check": "node check-sheet.mjs",
     "typecheck": "tsc --noEmit",

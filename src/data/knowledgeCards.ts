@@ -1,11 +1,15 @@
 import type { KnowledgeCard } from '../systems/types';
+import { ENGLISH_CARDS, SCIENCE_CARDS } from './knowledgeCardsExtra';
 
 /**
  * The question bank, bundled as data (request §四.4): one small unit of grade-4 maths,
  * 14 knowledge points with 4 variants each (56 questions), so a student meets a new
  * wording each time instead of memorising one answer.
+ *
+ * The English and science banks live in knowledgeCardsExtra.ts; all three are one list here,
+ * because a subject farm can only sow knowledge points of its own subject (§3.1 rule 5).
  */
-export const KNOWLEDGE_CARDS: KnowledgeCard[] = [
+export const MATH_CARDS: KnowledgeCard[] = [
   {
     id: 'math-fraction-add-001',
     subject: 'math',
@@ -203,5 +207,8 @@ export const KNOWLEDGE_CARDS: KnowledgeCard[] = [
     ],
   },
 ];
+
+/** Every knowledge point of every subject, maths first. */
+export const KNOWLEDGE_CARDS: KnowledgeCard[] = [...MATH_CARDS, ...ENGLISH_CARDS, ...SCIENCE_CARDS];
 
 export const CARD_BY_ID: Record<string, KnowledgeCard> = Object.fromEntries(KNOWLEDGE_CARDS.map((c) => [c.id, c]));

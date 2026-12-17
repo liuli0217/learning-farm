@@ -1,57 +1,48 @@
 # Learning Farm · 小小学科农场
 
-A 阶段单机学科农场：把知识点种下，按间隔重复浇水复习，答对后成长并收获，用积分装扮农场。
+A 阶段多科目学习农场：家长创建账号和学生档案，学生用家庭码进入自己的农场；种下知识点，按到期日复习，订正错题，完成小测后收获。两门科目达到准备度并取得家长确认后，开放综合农场。
 
-纯前端静态应用，没有后端或数据库；进度保存在浏览器 `localStorage` 中。
+## Architecture
 
-## 技术栈
+- `app/`: React 18 + Phaser 3 + TypeScript + Vite frontend.
+- `worker/`: Cloudflare Worker API, Web Crypto password/session hashing, and D1 access.
+- `migrations/`: D1 schema for accounts, profiles, farms, cards, review evidence, unlocks, projects, usage, and action receipts.
+- `shared/`: frontend/Worker contracts and cross-subject project definitions.
+- `app/src/systems/`: pure game rules; `FarmStore` emits idempotent actions to the Worker.
 
-- React 18 + TypeScript
-- Phaser 3
-- Vite 5
+This build uses a dependency-free Web Crypto auth implementation with Better Auth-compatible table names. It does not vendor the Better Auth package.
 
-## 本地运行
-
-```bash
-npm ci
-npm run dev
-```
-
-构建后直接启动本地游戏窗口：
+## Local Development
 
 ```bash
-npm run build
-npm run play
+npm --prefix app ci
+cp worker/.dev.vars.example worker/.dev.vars   # set a long AUTH_SECRET
+npx wrangler d1 migrations apply learning-farm --local --config worker/wrangler.toml
+npx wrangler dev --config worker/wrangler.toml   # http://127.0.0.1:8787
+npm run dev                                      # http://localhost:5173, /api proxied to Worker
 ```
 
-## 检查与测试
+Replace `database_id` in `worker/wrangler.toml` with the Cloudflare D1 id. `APP_ORIGIN` is `http://localhost:5173` for local development.
+
+## Checks
 
 ```bash
-npm run typecheck
-npm run check
-npm run self-test
+npm run typecheck   # frontend and Worker TypeScript
+npm test            # game rules + real Worker routes against SQLite/D1-compatible schema
+npm run check       # mechanics.json and MECHANICS.md stay aligned
+npm run build       # production frontend build
+npm run test:self   # headless Chrome core-loop test (needs a loopback-capable environment)
 ```
 
-`self-test` 需要本机安装 Chrome/Chromium。
+The browser driver can also run a local game without accounts through `?driver=selftest` or `?driver=screenshot`.
 
-## 部署到 Cloudflare
+## Deployment
 
-仓库根目录就是应用目录。
+1. Create D1: `npx wrangler d1 create learning-farm`.
+2. Put the returned id in `worker/wrangler.toml`; set the deployed Pages origin in `APP_ORIGIN`.
+3. Apply migrations: `npx wrangler d1 migrations apply learning-farm --remote --config worker/wrangler.toml`.
+4. Set the API secret: `npx wrangler secret put AUTH_SECRET --config worker/wrangler.toml`.
+5. Deploy API: `npx wrangler deploy --config worker/wrangler.toml`.
+6. Deploy the frontend from `app/dist` to Cloudflare Pages. Build with `npm --prefix app ci && npm run build`; output directory is `app/dist`.
 
-### Workers 静态资源（新控制台推荐）
-
-1. Cloudflare Dashboard → `Compute` → `Workers & Pages` → `Create application` → `Import a repository`。
-2. 选择本仓库，项目名填 `learning-farm`。
-3. 构建命令：`npm ci && npm run build`
-4. 部署命令：`npx wrangler deploy`
-5. 可选环境变量：`NODE_VERSION=20`（仓库已有 `.nvmrc`）。
-6. 点部署。`wrangler.jsonc` 已将 `dist/` 配置为静态资源目录。
-
-### Pages（如果控制台仍提供该入口）
-
-- Root directory：留空
-- Build command：`npm ci && npm run build`
-- Build output directory：`dist`
-- Environment variable：`NODE_VERSION=20`
-
-也可以先构建，再直接上传 `dist/`。
+Online play writes through `/api/student/actions` with an idempotent action id and optimistic revision. A cached snapshot opens read-only when the API is unavailable; offline writes are never queued. Daily time limits are recorded and surfaced at 80% and 100%, but A stage does not block play.

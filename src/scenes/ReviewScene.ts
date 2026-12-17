@@ -5,6 +5,7 @@ import { RULES } from '../systems/rules';
 import type { FarmStore } from '../systems/FarmStore';
 import { C, FONT, HEX, label, makeButton, panel } from '../ui/theme';
 import type { Quality } from '../systems/types';
+import { answerInput } from '../ui/answerInput';
 
 interface ReviewData {
   plotIndex: number;
@@ -90,8 +91,25 @@ export class ReviewScene extends Phaser.Scene {
     makeButton(this, 640, 566, 200, 44, '提交答案', () => this.submit(), { fill: 0xd8f0d4 }).container.setDepth(20);
 
     this.input.keyboard?.on('keydown', (ev: KeyboardEvent) => this.onKey(ev));
+    answerInput.open({
+      id: `review-${this.plotIndex}-${this.kind}`,
+      label: this.kind === 'correction' ? '订正答案' : '浇水答案',
+      value: this.typed,
+      placeholder: this.question.question,
+      inputMode: 'text',
+      onChange: (value) => {
+        this.typed = value;
+        this.refreshEntry();
+      },
+      onSubmit: (value) => {
+        this.typed = value;
+        this.submit();
+      },
+      onCancel: () => this.leave(false),
+    });
     this.events.once('shutdown', () => {
       this.input.keyboard?.removeAllListeners('keydown');
+      answerInput.close(`review-${this.plotIndex}-${this.kind}`);
     });
     this.refreshEntry();
     gameContext.record('review-open', `${card.topic}：${this.question.question}`);
@@ -116,6 +134,7 @@ export class ReviewScene extends Phaser.Scene {
         if (k.t === '⌫') this.typed = this.typed.slice(0, -1);
         else if (k.t === '清空') this.typed = '';
         else this.typed += k.t;
+        answerInput.update(this.typed);
         this.refreshEntry();
       }, { fill: 0xfffdf5, fontSize: 20 });
       b.container.setDepth(10);
@@ -123,6 +142,7 @@ export class ReviewScene extends Phaser.Scene {
   }
 
   private onKey(ev: KeyboardEvent): void {
+    if (document.activeElement instanceof HTMLInputElement) return;
     if (this.done) {
       if (ev.key === 'Enter') this.leave(true);
       return;
@@ -145,6 +165,7 @@ export class ReviewScene extends Phaser.Scene {
 
   private refreshEntry(): void {
     this.entryText.setText(this.typed || ' ');
+    answerInput.update(this.typed);
   }
 
   private showHint(): void {

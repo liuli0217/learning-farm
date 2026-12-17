@@ -20,6 +20,9 @@ import type { HarvestScene } from '../scenes/HarvestScene';
 import type { OverlayScene } from '../scenes/OverlayScene';
 import { RULES } from '../systems/rules';
 import { KNOWLEDGE_CARDS } from '../data/knowledgeCards';
+import { levelFor, plantMastery } from '../systems/Progression';
+import { SUBJECTS } from '../data/subjects';
+import type { ReviewLogEntry, Subject } from '../systems/types';
 import { postReport, postScreenshot, pageErrors } from './report';
 
 declare global {
@@ -114,7 +117,7 @@ export async function runScreenshot(game: Phaser.Game): Promise<void> {
     gameContext.backToFarm();
     s.frames(4);
     const farm = gameContext.scene<FarmScene>('Farm');
-    const empty = gameContext.store.data.farm.plots.findIndex((p) => p === null);
+    const empty = gameContext.store.farm.plots.findIndex((p) => p === null);
     const first = KNOWLEDGE_CARDS[0];
     if (farm && empty >= 0) {
       const res = gameContext.store.plant(empty, first.id);
@@ -238,8 +241,8 @@ export async function runSelfTest(game: Phaser.Game): Promise<void> {
     check('intro', introOk, introDetail);
 
     // 2) plant — the seed bag action, costing a seed and scheduling tomorrow.
-    const seedsBefore = store.data.farm.seeds;
-    const plotIndex = store.data.farm.plots.findIndex((p) => p === null);
+    const seedsBefore = store.farm.seeds;
+    const plotIndex = store.farm.plots.findIndex((p) => p === null);
     const knowledge = KNOWLEDGE_CARDS[0];
     const plant = store.plant(plotIndex, knowledge.id);
     s.frames(2);
@@ -247,8 +250,8 @@ export async function runSelfTest(game: Phaser.Game): Promise<void> {
     const dueTomorrow = !!card && card.interval === 0 && card.reps === 0;
     check(
       'plant',
-      plant.ok && store.data.farm.seeds === seedsBefore - 1 && dueTomorrow && store.plotAt(plotIndex) !== null,
-      `planted “${knowledge.topic}” in plot ${plotIndex + 1}: seeds ${seedsBefore}→${store.data.farm.seeds}, stage 0 (seed), first review due ${card?.due} (interval ${card?.interval}, reps ${card?.reps})`,
+      plant.ok && store.farm.seeds === seedsBefore - 1 && dueTomorrow && store.plotAt(plotIndex) !== null,
+      `planted “${knowledge.topic}” in plot ${plotIndex + 1}: seeds ${seedsBefore}→${store.farm.seeds}, stage 0 (seed), first review due ${card?.due} (interval ${card?.interval}, reps ${card?.reps})`,
     );
 
     // Helper: sleep until the plot is due, then open it and answer through the real scenes.
@@ -326,8 +329,8 @@ export async function runSelfTest(game: Phaser.Game): Promise<void> {
     );
 
     // 6) harvest — the 3-question quiz, with one wrong answer turned into a correction.
-    const coinsBefore = store.data.farm.coins;
-    const seedsBeforeH = store.data.farm.seeds;
+    const coinsBefore = store.farm.coins;
+    const seedsBeforeH = store.farm.seeds;
     const harvestOpened = store.needAt(plotIndex) === 'harvest' && farm.actOnPlot(plotIndex);
     const harvestSceneUp = untilScene(s, 'Harvest');
     let quizDetail = 'harvest scene did not open';
@@ -349,46 +352,46 @@ export async function runSelfTest(game: Phaser.Game): Promise<void> {
         s.frames(20);
       }
       untilScene(s, 'Farm', 240);
-      harvested = store.data.farm.plots[plotIndex] === null;
+      harvested = store.farm.plots[plotIndex] === null;
       quizDetail = `${asked} answers submitted (one wrong on purpose), quiz finished ${hv.isDone}, plot cleared ${harvested}`;
     }
-    const coinsGain = store.data.farm.coins - coinsBefore;
-    const seedsGain = store.data.farm.seeds - seedsBeforeH;
+    const coinsGain = store.farm.coins - coinsBefore;
+    const seedsGain = store.farm.seeds - seedsBeforeH;
     check(
       'harvest',
-      harvestOpened && harvestSceneUp && harvested && coinsGain === 50 && seedsGain === 1 && (store.data.farm.harvests[knowledge.id] ?? 0) === 1,
-      `${quizDetail}; coins ${coinsBefore}→${store.data.farm.coins} (+${coinsGain}), seeds ${seedsBeforeH}→${store.data.farm.seeds} (+${seedsGain}), harvest recorded ${store.data.farm.harvests[knowledge.id] ?? 0}×`,
+      harvestOpened && harvestSceneUp && harvested && coinsGain === 50 && seedsGain === 1 && (store.farm.harvests[knowledge.id] ?? 0) === 1,
+      `${quizDetail}; coins ${coinsBefore}→${store.farm.coins} (+${coinsGain}), seeds ${seedsBeforeH}→${store.farm.seeds} (+${seedsGain}), harvest recorded ${store.farm.harvests[knowledge.id] ?? 0}×`,
     );
 
     // 7) shop — spend the coins on a fence.
-    const coinsBeforeBuy = store.data.farm.coins;
+    const coinsBeforeBuy = store.farm.coins;
     const bought = store.buy('fence');
     s.frames(2);
     check(
       'shop',
-      bought.ok && store.data.farm.coins === coinsBeforeBuy - 40 && store.decorationCount('fence') === 1,
-      `bought a fence: coins ${coinsBeforeBuy}→${store.data.farm.coins}, decorations ${store.data.farm.decorations.join(',')}`,
+      bought.ok && store.farm.coins === coinsBeforeBuy - 40 && store.decorationCount('fence') === 1,
+      `bought a fence: coins ${coinsBeforeBuy}→${store.farm.coins}, decorations ${store.farm.decorations.join(',')}`,
     );
 
     // 8) persist — what localStorage holds must equal what the farm shows.
     const reloaded = saveSystem.load();
     const same =
-      reloaded.farm.coins === store.data.farm.coins &&
-      reloaded.farm.seeds === store.data.farm.seeds &&
-      reloaded.farm.decorations.join(',') === store.data.farm.decorations.join(',') &&
+      reloaded.farms.math.coins === store.farm.coins &&
+      reloaded.farms.math.seeds === store.farm.seeds &&
+      reloaded.farms.math.decorations.join(',') === store.farm.decorations.join(',') &&
       JSON.stringify(reloaded.cards) === JSON.stringify(store.data.cards) &&
       reloaded.dayOffset === store.data.dayOffset;
     check(
       'persist',
       same && saveSystem.persistent,
-      `read back from localStorage (${saveSystem.persistent ? 'available' : 'unavailable, memory only'}): coins ${reloaded.farm.coins}, seeds ${reloaded.farm.seeds}, decorations ${reloaded.farm.decorations.length}, cards ${Object.keys(reloaded.cards).length}, day ${reloaded.dayOffset + 1} — matches the live farm ${same}`,
+      `read back from localStorage (${saveSystem.persistent ? 'available' : 'unavailable, memory only'}): coins ${reloaded.farms.math.coins}, seeds ${reloaded.farms.math.seeds}, decorations ${reloaded.farms.math.decorations.length}, cards ${Object.keys(reloaded.cards).length}, day ${reloaded.dayOffset + 1} — matches the live farm ${same}`,
     );
 
     // 9) hud — the numbers on screen are the state's numbers, and the canvas is painted.
     const hud = farm.hudText;
     const hudOk =
-      hud.coins === String(store.data.farm.coins) &&
-      hud.seeds === String(store.data.farm.seeds) &&
+      hud.coins === String(store.farm.coins) &&
+      hud.seeds === String(store.farm.seeds) &&
       hud.day === `第 ${store.dayNumber} 天` &&
       hud.todo.length > 0;
     const painted = await canvasInk(game);
@@ -465,32 +468,229 @@ export async function runSelfTest(game: Phaser.Game): Promise<void> {
     const shopOpen = untilScene(s, 'Overlay', 60);
     s.frames(2);
     const shopForSeed = gameContext.scene<OverlayScene>('Overlay');
-    const coinsBeforeSeed = store.data.farm.coins;
-    const seedsBeforeSeed = store.data.farm.seeds;
+    const coinsBeforeSeed = store.farm.coins;
+    const seedsBeforeSeed = store.farm.seeds;
     // First row's 购买 button, from OverlayScene.renderShop(): y = 162 + 0 * 68, x = 610.
     const seedTap = shopOpen && shopForSeed?.overlayId === 'shop' ? tapCanvas(game.canvas, 610, 162) : false;
     let seedBought = false;
     for (let i = 0; i < 60 && seedTap; i++) {
       s.frames(1);
-      if (store.data.farm.seeds === seedsBeforeSeed + 1) {
+      if (store.farm.seeds === seedsBeforeSeed + 1) {
         seedBought = true;
         break;
       }
     }
-    const seedSpend = store.data.farm.coins - coinsBeforeSeed;
+    const seedSpend = store.farm.coins - coinsBeforeSeed;
     // And the same purchase must be refused, not silently swallowed, when coins are short.
-    const savedCoins = store.data.farm.coins;
-    store.data.farm.coins = RULES.seedPrice - 1;
+    const savedCoins = store.farm.coins;
+    store.farm.coins = RULES.seedPrice - 1;
     const refused = store.buy('seed');
-    store.data.farm.coins = savedCoins;
+    store.farm.coins = savedCoins;
     const seedOk = shopOpen && seedTap && seedBought && seedSpend === -RULES.seedPrice && !refused.ok;
     gameContext.backToFarm();
     s.frames(2);
     check(
       'seed',
       seedOk,
-      `shop open: ${shopForSeed?.overlayId}; pointer down/up at (610, 162) on 「一颗种子」: seeds ${seedsBeforeSeed}→${store.data.farm.seeds}, coins ${coinsBeforeSeed}→${store.data.farm.coins} (${seedSpend}); with only ${RULES.seedPrice - 1} coins the same purchase is refused: ${!refused.ok} (“${refused.message}”)`,
+      `shop open: ${shopForSeed?.overlayId}; pointer down/up at (610, 162) on 「一颗种子」: seeds ${seedsBeforeSeed}→${store.farm.seeds}, coins ${coinsBeforeSeed}→${store.farm.coins} (${seedSpend}); with only ${RULES.seedPrice - 1} coins the same purchase is refused: ${!refused.ok} (“${refused.message}”)`,
     );
+
+    // 13) cultivate — one farm per subject (§3.1), and a knowledge point belongs to its own
+    //     subject's farm only: the same card cannot be sown twice, nor across subjects.
+    gameContext.backToFarm();
+    s.frames(2);
+    const mathCardId = KNOWLEDGE_CARDS.find((c) => c.subject === 'math')?.id ?? '';
+    const beforeSubjects = store.farms.length;
+    const english = store.cultivate('english');
+    const englishFarms = store.farms.length;
+    const englishCoins = store.farm.coins;
+    // Interviewing the same subject twice must not create a second farm or reset the first.
+    const englishAgain = store.cultivate('english');
+    const switchToEnglish = store.enter('english');
+    const crossSubject = store.plant(0, mathCardId);
+    const englishCard = store.cards()[0];
+    store.farm.seeds = 3;
+    const plantEnglish = englishCard ? store.plant(0, englishCard.id) : { ok: false, message: 'no card' };
+    const dupSame = englishCard ? store.plant(1, englishCard.id) : { ok: false, message: 'no card' };
+    store.enter('math');
+    const backHome = store.farm === store.data.farms.math;
+    const cultivateOk =
+      beforeSubjects === 1 &&
+      english.ok &&
+      englishFarms === 2 &&
+      englishAgain.ok &&
+      store.farms.length === 2 &&
+      store.data.farms.english.coins === englishCoins &&
+      switchToEnglish.ok &&
+      !crossSubject.ok &&
+      plantEnglish.ok &&
+      !dupSame.ok &&
+      backHome;
+    check(
+      'cultivate',
+      cultivateOk,
+      `farms ${beforeSubjects}→${englishFarms}; 开垦英语农场 ${english.ok}; 再开一次 keeps one farm ${store.farms.length === 2} and its coins (${englishCoins}) (“${englishAgain.message}”); a maths card (${mathCardId}) in the English farm refused ${!crossSubject.ok} (“${crossSubject.message}”); plant ${englishCard?.id ?? '—'} ${plantEnglish.ok}; the same point twice refused ${!dupSame.ok} (“${dupSame.message}”); back on the maths farm ${backHome}`,
+    );
+
+    // 14) level — the 1-12 table comes from rules.ts and is applied by score, and mastery
+    //     caps at RULES.masteryRepCap reps so an old plant can't carry a farm forever.
+    const levelCases = RULES.levelThresholds.map((t, i) => ({ score: t, want: i + 1 }));
+    const levelOk =
+      levelCases.every((c) => levelFor(c.score).level === c.want) &&
+      levelFor(RULES.levelThresholds[RULES.levelThresholds.length - 1] + 5000).level === RULES.levelThresholds.length &&
+      levelFor(-1).level === 1;
+    const masteryOf = (reps: number) => plantMastery({ interval: 1, ease: RULES.easeStart, reps, due: '2000-01-01', lastQuality: null });
+    const mastered = masteryOf(RULES.masteryRepCap + 40);
+    const masteryCap = masteryOf(RULES.masteryRepCap);
+    check(
+      'level',
+      levelOk && masteryOf(0) === 0 && Math.abs(mastered - masteryCap) < 1e-9 && mastered > 0,
+      `thresholds ${levelCases.map((c) => `${c.score}→Lv.${c.want}`).join(', ')} (top Lv.${RULES.levelThresholds.length}); mastery 0 reps ${masteryOf(0)}, ${RULES.masteryRepCap} reps ${masteryCap.toFixed(2)}, ${RULES.masteryRepCap + 40} reps ${mastered.toFixed(2)} (capped at min(reps,${RULES.masteryRepCap}) × ease / ${RULES.masteryEaseDiv})`,
+    );
+
+    // 15) ready — a young save must not be ready, and the panel must say why in words (§5.5),
+    //     including the two separate ways to qualify and the parent's part.
+    const freshGate = store.readiness;
+    // The two new panels must actually draw, not just compute: open each and read its text.
+    gameContext.backToFarm();
+    s.frames(2);
+    gameContext.openOverlay('subjects');
+    s.frames(3);
+    const subjScene = gameContext.scene<OverlayScene>('Overlay');
+    const subjText = textOf(subjScene);
+    const subjChars = subjText.length;
+    const subjOk = subjScene?.overlayId === 'subjects' && subjText.includes('英语农场') && subjText.includes('开垦新农场');
+    gameContext.backToFarm();
+    s.frames(2);
+    gameContext.openOverlay('comprehensive');
+    s.frames(3);
+    const gateScene = gameContext.scene<OverlayScene>('Overlay');
+    const gateText = textOf(gateScene);
+    const gateChars = gateText.length;
+    const gateShown = gateScene?.overlayId === 'comprehensive' && gateText.includes('家长') && /Lv\.\d/.test(gateText);
+    const readyOk =
+      !freshGate.unlocked &&
+      freshGate.path === null &&
+      !freshGate.checkPassed &&
+      freshGate.subjects.length === 2 &&
+      freshGate.subjects.every((x) => x.harvested < RULES.unlockHarvested || x.level < RULES.unlockLevel) &&
+      freshGate.missing.some((m) => m.includes(`Lv.${RULES.unlockLevel}`)) &&
+      freshGate.missing.some((m) => m.includes('家长')) &&
+      subjOk &&
+      gateShown;
+    gameContext.backToFarm();
+    s.frames(2);
+    check(
+      'ready',
+      readyOk,
+      `综合农场 unlocked ${freshGate.unlocked}; path ${freshGate.path}; ${freshGate.subjects.map((x) => `${x.subject} Lv.${x.level}/${x.harvested}个`).join(', ')}; 还差什么 listed ${freshGate.missing.length} lines; 科目选择器 drew ${subjChars} chars incl. 「英语农场」 ${subjOk}; 准备度面板 drew ${gateText.length} chars with a level and the parent line ${gateShown}`,
+    );
+
+    // 16) unlock — the full §5.3 gate: two subjects at Lv.4 with 6 harvested each and 60%
+    //     retention, a 5-question check ≥ 80%, then the parent's confirmation. Each step on
+    //     its own is refused, so the gate is shown to be a gate and not a formality.
+    gameContext.backToFarm();
+    s.frames(2);
+    /** Fill one subject's farm with harvested knowledge, the way real study would. */
+    const stock = (subject: Subject) => {
+      store.enter(subject);
+      const farm = store.farm;
+      farm.harvests = {};
+      farm.plots = farm.plots.map(() => null);
+      farm.seeds = RULES.unlockHarvested;
+      store
+        .cards()
+        .slice(0, RULES.unlockHarvested)
+        .forEach((c, i) => store.plant(i, c.id));
+      for (let i = 0; i < RULES.unlockHarvested; i++) {
+        const plot = store.farm.plots[i];
+        if (!plot) continue;
+        plot.cropStage = RULES.stageRipe;
+        plot.hasBug = false;
+        store.harvest(i);
+      }
+      // A confident student: sow the same points again and answer every one right, so the
+      // mastery term (`min(reps,cap) × ease / 2.5`, doubled) lifts the farm past Lv.4 the way
+      // real study would. Harvesting alone only scores 6, which is Lv.2.
+      store
+        .cards()
+        .slice(0, RULES.unlockHarvested)
+        .forEach((c, i) => store.plant(i, c.id));
+      for (const p of store.farm.plots) {
+        if (!p) continue;
+        const state = store.data.cards[p.knowledgeId] ?? { interval: 1, ease: RULES.easeStart, reps: 0, due: store.today, lastQuality: null };
+        store.data.cards[p.knowledgeId] = { ...state, reps: RULES.masteryRepCap, ease: RULES.easeStart };
+      }
+      return store.levelOf().level;
+    };
+    const mathLevel = stock('math');
+    const englishLevel = stock('english');
+    const farmsStocked = store.farms.map((f) => `${f.subject}=Lv.${store.levelOf(f).level}/${store.harvestedOf(f)}个`).join(', ');
+    // 20 due reviews per subject, 16 right → 80%: above the 60% bar, and only the last 20 of
+    // each subject's log are counted, so the window itself is exercised.
+    const logs: ReviewLogEntry[] = [];
+    for (const subject of ['math', 'english'] as Subject[]) {
+      for (let i = 0; i < RULES.retentionWindow; i++) {
+        logs.push({ knowledgeId: `${subject}-topic-${i}`, day: i, right: i < RULES.retentionWindow - 4 });
+      }
+    }
+    store.data.reviewLog = logs;
+    const afterFarms = store.readiness;
+    const questions = store.readinessCheck();
+    const subjectsInCheck = new Set(questions.map((q) => q.subject)).size;
+    const badCheck = store.submitReadinessCheck(1, RULES.readinessQuestions);
+    const parentTooSoon = store.confirmAsParent();
+    const goodCheck = store.submitReadinessCheck(RULES.readinessQuestions - 1, RULES.readinessQuestions);
+    const gateNow = store.readiness;
+    const parentOk = store.confirmAsParent();
+    const finalGate = store.readiness;
+    store.enter('math');
+    const unlockOk =
+      mathLevel >= RULES.unlockLevel &&
+      englishLevel >= RULES.unlockLevel &&
+      afterFarms.path === 'main' &&
+      questions.length === RULES.readinessQuestions &&
+      subjectsInCheck >= 2 &&
+      !badCheck.passed &&
+      !parentTooSoon.ok &&
+      goodCheck.passed &&
+      gateNow.checkPassed &&
+      parentOk.ok &&
+      finalGate.unlocked;
+    check(
+      'unlock',
+      unlockOk,
+      `${farmsStocked}; 保持率 ${Math.round((afterFarms.overallRetention ?? 0) * 100)}% over the last ${RULES.retentionWindow} reviews → path ${afterFarms.path}; ${questions.length} questions from ${subjectsInCheck} subjects; 1/${RULES.readinessQuestions} refused ${!badCheck.passed} (“${badCheck.message}”); parent before the check refused ${!parentTooSoon.ok}; ${RULES.readinessQuestions - 1}/${RULES.readinessQuestions} passed ${goodCheck.passed}; parent confirmed ${parentOk.ok}; 综合农场 unlocked ${finalGate.unlocked}`,
+    );
+
+    // --- 17) palette — each subject's farm is a different colour on the real canvas ------
+    {
+      const ctx = game.canvas.getContext('2d')!;
+      const at = (x: number, y: number) => {
+        const d = ctx.getImageData(x, y, 1, 1).data;
+        return `${d[0]},${d[1]},${d[2]}`;
+      };
+      const shots: Record<string, { ground: string; soil: string; badge: string }> = {};
+      for (const info of SUBJECTS) {
+        store.enter(info.id);
+        s.frames(3);
+        // The field at the left edge, a plot's tilled soil, and the badge's colour dot.
+        shots[info.id] = { ground: at(20, 320), soil: at(172, 250), badge: at(340, 41) };
+      }
+      store.enter('math');
+      s.frames(3);
+      const grounds = new Set(Object.values(shots).map((v) => v.ground));
+      const soils = new Set(Object.values(shots).map((v) => v.soil));
+      const badges = new Set(Object.values(shots).map((v) => v.badge));
+      const distinct =
+        grounds.size === SUBJECTS.length && soils.size === SUBJECTS.length && badges.size === SUBJECTS.length;
+      check(
+        'palette',
+        distinct,
+        SUBJECTS.map((i) => `${i.farmName} 地面 rgb(${shots[i.id].ground}) 土地 rgb(${shots[i.id].soil}) 徽章 rgb(${shots[i.id].badge})`).join('; ') +
+          `; ${grounds.size} distinct ground, ${soils.size} distinct soil, ${badges.size} distinct badge colours of ${SUBJECTS.length} subjects`,
+      );
+    }
   } catch (err) {
     const stack = err instanceof Error ? (err.stack ?? err.message) : String(err);
     check('harness', false, `the scripted run threw: ${stack.split('\n').slice(0, 4).join(' | ')}`);
@@ -499,6 +699,18 @@ export async function runSelfTest(game: Phaser.Game): Promise<void> {
     finish(game);
     window.__FARM_READY__ = true;
   }
+}
+
+/** Every bit of text a scene currently shows, for assertions about what was actually drawn. */
+function textOf(scene: { children?: { list: unknown[] } } | undefined): string {
+  const out: string[] = [];
+  const walk = (o: unknown) => {
+    const any = o as { text?: unknown; list?: unknown[] };
+    if (typeof any?.text === 'string') out.push(any.text);
+    if (Array.isArray(any?.list)) any.list.forEach(walk);
+  };
+  if (scene?.children?.list) scene.children.list.forEach(walk);
+  return out.join(' | ');
 }
 
 /** How much of the canvas is actually painted (guards against a blank picture). */
