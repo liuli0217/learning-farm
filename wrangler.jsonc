@@ -14,7 +14,7 @@
     {
       "binding": "DB",
       "database_name": "learning-farm",
-      "database_id": "REPLACE_WITH_CLOUDFLARE_D1_ID",
+      "database_id": "5b05147e-cc25-4b0d-a2a6-834757567471",
       "migrations_dir": "migrations"
     }
   ]
