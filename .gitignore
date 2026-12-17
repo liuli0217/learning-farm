@@ -1,3 +1,7 @@
 node_modules/
 dist/
 shots/
+worker/.dev.vars
+worker/.wrangler/
+.wrangler/
+.dev.vars

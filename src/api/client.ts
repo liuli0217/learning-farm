@@ -8,7 +8,7 @@ import type {
   StudentProfile,
   StudentSession,
   StudentStateResponse,
-} from '../../../shared/contracts.ts';
+} from '../../shared/contracts.ts';
 import type { SaveData } from '../systems/types';
 
 export class ApiClientError extends Error {

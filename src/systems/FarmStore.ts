@@ -17,8 +17,8 @@ import { harvestedCount, levelOf, readiness, unlocksForLevel, type LevelInfo, ty
 import { saveSystem, trimReviewLog } from './SaveSystem';
 import { addDays, daysUntilDue, isDue, newCard, stageForReps, todayString, updateCard } from './SpacedRepetitionSystem';
 import type { CardState, FarmSave, KnowledgeCard, PlotState, Quality, SaveData, Subject } from './types';
-import { COMPREHENSIVE_PROJECTS, PROJECT_BY_ID } from '../../../shared/projects.ts';
-import type { ProjectProgress, StudentAction, StudentActionType } from '../../../shared/contracts.ts';
+import { COMPREHENSIVE_PROJECTS, PROJECT_BY_ID } from '../../shared/projects.ts';
+import type { ProjectProgress, StudentAction, StudentActionType } from '../../shared/contracts.ts';
 
 export interface ActionResult {
   ok: boolean;

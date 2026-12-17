@@ -4,21 +4,21 @@ A 阶段多科目学习农场：家长创建账号和学生档案，学生用家
 
 ## Architecture
 
-- `app/`: React 18 + Phaser 3 + TypeScript + Vite frontend.
+- `src/`: React 18 + Phaser 3 + TypeScript + Vite frontend.
 - `worker/`: Cloudflare Worker API, Web Crypto password/session hashing, and D1 access.
 - `migrations/`: D1 schema for accounts, profiles, farms, cards, review evidence, unlocks, projects, usage, and action receipts.
 - `shared/`: frontend/Worker contracts and cross-subject project definitions.
-- `app/src/systems/`: pure game rules; `FarmStore` emits idempotent actions to the Worker.
+- `src/systems/`: pure game rules; `FarmStore` emits idempotent actions to the Worker.
 
 This build uses a dependency-free Web Crypto auth implementation with Better Auth-compatible table names. It does not vendor the Better Auth package.
 
 ## Local Development
 
 ```bash
-npm --prefix app ci
+npm ci
 cp worker/.dev.vars.example worker/.dev.vars   # set a long AUTH_SECRET
-npx wrangler d1 migrations apply learning-farm --local --config worker/wrangler.toml
-npx wrangler dev --config worker/wrangler.toml   # http://127.0.0.1:8787
+npm run migrate:local                           # initialize the local D1 database
+npm run dev:api                                 # http://127.0.0.1:8787
 npm run dev                                      # http://localhost:5173, /api proxied to Worker
 ```
 
@@ -38,11 +38,20 @@ The browser driver can also run a local game without accounts through `?driver=s
 
 ## Deployment
 
+The repository URL and `main` branch stay unchanged. Cloudflare Workers Builds can keep deploying the existing `learning-farm` project on every push with:
+
+- Build command: `npm ci && npm run build`
+- Deploy command: `npx wrangler deploy`
+
+The root `wrangler.jsonc` publishes the frontend from `dist/` and the API from `worker/src/index.ts` as one Worker, so `/api/*` and static assets share the same origin.
+
+One-time setup:
+
 1. Create D1: `npx wrangler d1 create learning-farm`.
-2. Put the returned id in `worker/wrangler.toml`; set the deployed Pages origin in `APP_ORIGIN`.
-3. Apply migrations: `npx wrangler d1 migrations apply learning-farm --remote --config worker/wrangler.toml`.
-4. Set the API secret: `npx wrangler secret put AUTH_SECRET --config worker/wrangler.toml`.
-5. Deploy API: `npx wrangler deploy --config worker/wrangler.toml`.
-6. Deploy the frontend from `app/dist` to Cloudflare Pages. Build with `npm --prefix app ci && npm run build`; output directory is `app/dist`.
+2. Put the returned id in both `wrangler.jsonc` and `worker/wrangler.toml` (the latter is only for local API development).
+3. Apply migrations: `npm run migrate:remote`.
+4. Set the API secret: `npx wrangler secret put AUTH_SECRET`.
+
+If Cloudflare Pages is already connected instead, keep the existing build command and `dist` output for the frontend; the API still needs a Worker deployment or its own Git integration.
 
 Online play writes through `/api/student/actions` with an idempotent action id and optimistic revision. A cached snapshot opens read-only when the API is unavailable; offline writes are never queued. Daily time limits are recorded and surfaced at 80% and 100%, but A stage does not block play.

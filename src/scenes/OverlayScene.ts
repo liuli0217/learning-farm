@@ -10,7 +10,7 @@ import { farmScore, levelFor } from '../systems/Progression';
 import type { FarmStore } from '../systems/FarmStore';
 import { C, HEX, label, makeButton, panel } from '../ui/theme';
 import { answerInput } from '../ui/answerInput';
-import { PROJECT_BY_ID, COMPREHENSIVE_PROJECTS } from '../../../shared/projects.ts';
+import { PROJECT_BY_ID, COMPREHENSIVE_PROJECTS } from '../../shared/projects.ts';
 
 interface OverlayData {
   id: OverlayId;

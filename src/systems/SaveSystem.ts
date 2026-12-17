@@ -11,7 +11,7 @@
 import { RULES } from './rules';
 import { todayString } from './SpacedRepetitionSystem';
 import type { FarmSave, ReviewLogEntry, SaveData, Subject } from './types';
-import { COMPREHENSIVE_PROJECTS } from '../../../shared/projects.ts';
+import { COMPREHENSIVE_PROJECTS } from '../../shared/projects.ts';
 
 export const SAVE_KEY = 'subject-farm.save.v2';
 export const SAVE_VERSION = 2;

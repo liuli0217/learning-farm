@@ -8,10 +8,16 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "check": "node check-sheet.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p worker/tsconfig.json",
+    "test": "node worker/test/run.mjs",
+    "test:self": "node run.mjs --self-test shots/self-test.json",
+    "self-test": "node run.mjs --self-test shots/self-test.json",
+    "dev:api": "npx wrangler dev --config worker/wrangler.toml",
+    "migrate:local": "npx wrangler d1 migrations apply learning-farm --local --config worker/wrangler.toml",
+    "migrate:remote": "npx wrangler d1 migrations apply learning-farm --remote --config worker/wrangler.toml",
+    "deploy": "npm run build && npx wrangler deploy",
     "play": "node run.mjs",
-    "screenshot": "node run.mjs --screenshot shots/screenshot.png",
-    "self-test": "node run.mjs --self-test shots/self-test.json"
+    "screenshot": "node run.mjs --screenshot shots/screenshot.png"
   },
   "dependencies": {
     "phaser": "3.90.0",

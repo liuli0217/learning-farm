@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
-import type { ParentProfileCard, ParentUser } from '../../../shared/contracts.ts';
+import type { ParentProfileCard, ParentUser } from '../../shared/contracts.ts';
 import { avatarEmoji } from './AuthScreen';
 import { saveSystem } from '../systems/SaveSystem';
 import type { SaveData } from '../systems/types';

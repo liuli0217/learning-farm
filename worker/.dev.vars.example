@@ -1,0 +1,3 @@
+# Copy to worker/.dev.vars for local `wrangler dev`.
+AUTH_SECRET=replace-with-a-long-random-string
+APP_ORIGIN=http://localhost:5173

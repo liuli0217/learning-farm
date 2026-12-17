@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { apiClient } from '../api/client';
-import type { ParentUser, StudentProfile } from '../../../shared/contracts.ts';
+import type { ParentUser, StudentProfile } from '../../shared/contracts.ts';
 
 const CONSENT_VERSION = 'parent-terms-2026-12';
 

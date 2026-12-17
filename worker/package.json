@@ -1,0 +1,11 @@
+{
+  "name": "@learning-farm/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "migrate:local": "wrangler d1 migrations apply learning-farm --local",
+    "migrate:remote": "wrangler d1 migrations apply learning-farm --remote"
+  }
+}

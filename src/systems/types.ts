@@ -94,7 +94,7 @@ export interface SaveData {
     decorations?: string[];
   };
   /** Cross-subject project progress (design doc §5.6). */
-  projectProgress?: Record<string, import('../../../shared/contracts.ts').ProjectProgress>;
+  projectProgress?: Record<string, import('../../shared/contracts.ts').ProjectProgress>;
   /** Earned project and subject badges. */
   earnedBadges?: string[];
 }

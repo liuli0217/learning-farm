@@ -7,7 +7,7 @@ import { startActionSync, type ActionSyncHandle } from './api/sync';
 import { AuthScreen, avatarEmoji } from './pages/AuthScreen';
 import { ParentDashboard } from './pages/ParentDashboard';
 import { AnswerInputBar } from './ui/AnswerInputBar';
-import type { ParentUser, StudentProfile } from '../../shared/contracts.ts';
+import type { ParentUser, StudentProfile } from '../shared/contracts.ts';
 import type { SaveData } from './systems/types';
 import './app.css';
 

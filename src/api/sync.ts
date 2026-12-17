@@ -1,6 +1,6 @@
 import { ApiClientError, apiClient } from './client';
 import type { FarmStore } from '../systems/FarmStore';
-import type { StudentAction } from '../../../shared/contracts.ts';
+import type { StudentAction } from '../../shared/contracts.ts';
 import type { SaveData } from '../systems/types';
 
 export interface ActionSyncHandle {
