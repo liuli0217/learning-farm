@@ -16,7 +16,7 @@ This build uses a dependency-free Web Crypto auth implementation with Better Aut
 
 ```bash
 npm ci
-cp worker/.dev.vars.example worker/.dev.vars   # set a long AUTH_SECRET
+cp worker/.dev.vars.example worker/.dev.vars   # set AUTH_SECRET and WAZOBIA_API_KEY
 npm run migrate:local                           # initialize the local D1 database
 npm run dev:api                                 # http://127.0.0.1:8787
 npm run dev                                      # http://localhost:5173, /api proxied to Worker
@@ -36,6 +36,12 @@ npm run test:self   # headless Chrome core-loop test (needs a loopback-capable e
 
 The browser driver can also run a local game without accounts through `?driver=selftest` or `?driver=screenshot`.
 
+## Parent Verification
+
+New parent registration requests a 6-digit email code before creating the account. The code expires after 10 minutes, can be retried five times, and is sent through WazobiaMail from `no-reply@qqbaby.dpdns.org`. If email cannot be delivered, the same flow offers TOTP setup for Microsoft Authenticator, Google Authenticator, or another compatible app. TOTP setup includes a manual key and eight one-time recovery codes; no QR library or runtime image fetch is required.
+
+Existing parent accounts created before this flow are unverified. Their active sessions remain valid until expiry, but a fresh login must complete email or authenticator verification.
+
 ## Deployment
 
 The repository URL and `main` branch stay unchanged. Cloudflare Workers Builds can keep deploying the existing `learning-farm` project on every push with:
@@ -50,7 +56,9 @@ One-time setup:
 1. Create D1: `npx wrangler d1 create learning-farm`.
 2. Put the returned id in both `wrangler.jsonc` and `worker/wrangler.toml` (the latter is only for local API development).
 3. Apply migrations: `npm run migrate:remote`.
-4. Set the API secret: `npx wrangler secret put AUTH_SECRET`.
+4. Set the API secrets: `npx wrangler secret put AUTH_SECRET` and `npx wrangler secret put WAZOBIA_API_KEY`.
+
+The WazobiaMail sending domain must authorize `no-reply@qqbaby.dpdns.org`. Keep `AUTH_SECRET` stable because encrypted authenticator secrets are derived from it. Never commit `worker/.dev.vars`, the API key, or verification codes.
 
 If Cloudflare Pages is already connected instead, keep the existing build command and `dist` output for the frontend; the API still needs a Worker deployment or its own Git integration.
 

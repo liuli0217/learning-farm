@@ -13,6 +13,22 @@ export interface ParentUser {
   consentTimestamp: number;
 }
 
+export interface EmailCodeStartResponse {
+  ok: true;
+  expiresAt: number;
+  retryAfterSeconds: number;
+}
+
+export interface TotpSetupResponse {
+  challengeId: string;
+  secret: string;
+  otpauthUri: string;
+  recoveryCodes: string[];
+  expiresAt: number;
+}
+
+export type LoginResponse = { user: ParentUser } | { verificationRequired: true; email: string };
+
 export interface StudentProfile {
   id: string;
   displayName: string;

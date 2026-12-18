@@ -54,6 +54,24 @@ button.wide {
   width: 100%;
 }
 
+button.secondary {
+  border-color: #cdbf9f;
+  background: #fffaf0;
+  color: var(--green-dark);
+  font-weight: 700;
+}
+
+button.link-button {
+  min-height: auto;
+  border: 0;
+  background: transparent;
+  color: var(--green-dark);
+  padding: 3px 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 13px;
+}
+
 html,
 body {
   margin: 0;
@@ -232,6 +250,78 @@ body {
 .auth-form {
   display: grid;
   gap: 14px;
+}
+
+.auth-step-head {
+  display: grid;
+  gap: 5px;
+}
+
+.auth-step-head strong {
+  font-size: 17px;
+}
+
+.auth-step-head p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.setup-box,
+.recovery-box {
+  display: grid;
+  gap: 7px;
+  padding: 13px;
+  border: 1px dashed #cdbf9f;
+  border-radius: 14px;
+  background: #fbf7ea;
+}
+
+.setup-box span {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.setup-box code {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.setup-secret {
+  font-size: 15px !important;
+  letter-spacing: 0.08em;
+}
+
+.recovery-box > p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.recovery-codes code {
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: #fffdf7;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: center;
 }
 
 .auth-form label,

@@ -1,6 +1,8 @@
 import type {
   FamilyCodeRedeemResponse,
   FamilyCodeResponse,
+  EmailCodeStartResponse,
+  LoginResponse,
   ParentProfileCard,
   ParentUser,
   StudentAction,
@@ -8,6 +10,7 @@ import type {
   StudentProfile,
   StudentSession,
   StudentStateResponse,
+  TotpSetupResponse,
 } from '../../shared/contracts.ts';
 import type { SaveData } from '../systems/types';
 
@@ -48,15 +51,50 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const apiClient = {
   parentSession: () => api<{ user: ParentUser | null }>('/api/auth/session'),
-  register: (email: string, password: string, consentVersion: string) =>
+  startRegistrationCode: (email: string) =>
+    api<EmailCodeStartResponse>('/api/auth/register/code', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  register: (email: string, password: string, consentVersion: string, code: string) =>
     api<{ user: ParentUser }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, consentVersion, code }),
+    }),
+  startRegistrationTotp: (email: string, password: string, consentVersion: string) =>
+    api<TotpSetupResponse>('/api/auth/register/totp/start', {
       method: 'POST',
       body: JSON.stringify({ email, password, consentVersion }),
     }),
+  verifyRegistrationTotp: (email: string, password: string, consentVersion: string, challengeId: string, code: string) =>
+    api<{ user: ParentUser }>('/api/auth/register/totp/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, consentVersion, challengeId, code }),
+    }),
   login: (email: string, password: string) =>
-    api<{ user: ParentUser }>('/api/auth/login', {
+    api<LoginResponse>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
+    }),
+  startLoginCode: (email: string, password: string) =>
+    api<EmailCodeStartResponse>('/api/auth/login/code', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  verifyLoginCode: (email: string, password: string, code: string) =>
+    api<{ user: ParentUser }>('/api/auth/login/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, code }),
+    }),
+  startLoginTotp: (email: string, password: string) =>
+    api<TotpSetupResponse>('/api/auth/login/totp/start', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  verifyLoginTotp: (email: string, password: string, challengeId: string, code: string) =>
+    api<{ user: ParentUser }>('/api/auth/login/totp/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, challengeId, code }),
     }),
   logoutParent: () => api<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
 

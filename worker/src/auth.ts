@@ -15,6 +15,8 @@ export interface AuthResult<T> {
   error?: string;
 }
 
+export type ParentLogin = { user: UserRow; cookie: string } | { verificationRequired: true; email: string };
+
 function b64url(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -41,16 +43,37 @@ export async function sha256(value: string): Promise<string> {
   return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(value))));
 }
 
-async function hmac(secret: string, value: string): Promise<string> {
+export async function hmacSha256(secret: string, value: string): Promise<string> {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64url(new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(value))));
 }
 
-function constantTimeEqual(a: string, b: string): boolean {
+export function constantTimeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
+}
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export function isValidEmail(email: string): boolean {
+  return /^\S+@\S+\.\S+$/.test(email);
+}
+
+export function publicUser(user: UserRow): UserRow {
+  return {
+    id: user.id,
+    email: user.email,
+    email_verified: user.email_verified,
+    verified_at: user.verified_at,
+    verification_method: user.verification_method,
+    role: user.role,
+    consent_version: user.consent_version,
+    consent_timestamp: user.consent_timestamp,
+  };
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -122,7 +145,7 @@ export async function parentFromRequest(env: Env, request: Request): Promise<Use
   const token = parseCookies(request)[PARENT_COOKIE];
   if (!token) return null;
   return env.DB.prepare(
-    'SELECT u.id, u.email, u.role, u.consent_version, u.consent_timestamp FROM session s JOIN "user" u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?',
+    'SELECT u.id, u.email, u.email_verified, u.verified_at, u.verification_method, u.role, u.consent_version, u.consent_timestamp FROM session s JOIN "user" u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?',
   )
     .bind(await sha256(token), Date.now())
     .first<UserRow>();
@@ -161,45 +184,18 @@ export async function revokeStudentSession(env: Env, request: Request): Promise<
   await env.DB.prepare('UPDATE student_sessions SET revoked_at = ? WHERE token_hash = ?').bind(Date.now(), await sha256(token)).run();
 }
 
-export async function registerParent(
+export async function credentialUser(
   env: Env,
-  request: Request,
   email: string,
   password: string,
-  consentVersion: string,
-): Promise<AuthResult<{ user: UserRow; cookie: string }>> {
-  const normalized = email.trim().toLowerCase();
-  if (!/^\S+@\S+\.\S+$/.test(normalized)) return { ok: false, status: 400, error: '请输入有效邮箱。' };
-  if (password.length < 8) return { ok: false, status: 400, error: '密码至少需要 8 个字符。' };
-  if (!consentVersion.trim()) return { ok: false, status: 400, error: '请先同意家长条款。' };
-  const exists = await env.DB.prepare('SELECT id FROM "user" WHERE email = ?').bind(normalized).first<{ id: string }>();
-  if (exists) return { ok: false, status: 409, error: '这个邮箱已经注册。' };
-  const now = Date.now();
-  const userId = newId('usr');
-  const accountId = newId('acc');
-  const consentTimestamp = now;
-  await env.DB.batch([
-    env.DB.prepare(
-      'INSERT INTO "user" (id, email, email_verified, role, consent_version, consent_timestamp, created_at, updated_at) VALUES (?, ?, 0, ?, ?, ?, ?, ?)',
-    ).bind(userId, normalized, 'parent', consentVersion.trim(), consentTimestamp, now, now),
-    env.DB.prepare(
-      'INSERT INTO account (id, user_id, account_id, provider_id, password, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    ).bind(accountId, userId, normalized, 'credential', await hashPassword(password), now, now),
-  ]);
-  return {
-    ok: true,
-    status: 201,
-    value: {
-      user: {
-        id: userId,
-        email: normalized,
-        role: 'parent',
-        consent_version: consentVersion.trim(),
-        consent_timestamp: consentTimestamp,
-      },
-      cookie: await createParentSession(env, userId, request),
-    },
-  };
+): Promise<(UserRow & { password: string }) | null> {
+  const row = await env.DB.prepare(
+    'SELECT u.id, u.email, u.email_verified, u.verified_at, u.verification_method, u.role, u.consent_version, u.consent_timestamp, a.password FROM "user" u JOIN account a ON a.user_id = u.id WHERE u.email = ? AND a.provider_id = ?',
+  )
+    .bind(normalizeEmail(email), 'credential')
+    .first<UserRow & { password: string }>();
+  if (!row || !row.password || !(await verifyPassword(password, row.password))) return null;
+  return row;
 }
 
 export async function loginParent(
@@ -207,16 +203,17 @@ export async function loginParent(
   request: Request,
   email: string,
   password: string,
-): Promise<AuthResult<{ user: UserRow; cookie: string }>> {
-  const row = await env.DB.prepare(
-    'SELECT u.id, u.email, u.role, u.consent_version, u.consent_timestamp, a.password FROM "user" u JOIN account a ON a.user_id = u.id WHERE u.email = ? AND a.provider_id = ?',
-  )
-    .bind(email.trim().toLowerCase(), 'credential')
-    .first<UserRow & { password: string }>();
-  if (!row || !row.password || !(await verifyPassword(password, row.password))) {
-    return { ok: false, status: 404, error: '邮箱或密码不正确。' };
+): Promise<AuthResult<ParentLogin>> {
+  const row = await credentialUser(env, email, password);
+  if (!row) return { ok: false, status: 404, error: '邮箱或密码不正确。' };
+  if (row.verified_at == null) {
+    return { ok: true, status: 200, value: { verificationRequired: true, email: row.email } };
   }
-  return { ok: true, status: 200, value: { user: row, cookie: await createParentSession(env, row.id, request) } };
+  return {
+    ok: true,
+    status: 200,
+    value: { user: publicUser(row), cookie: await createParentSession(env, row.id, request) },
+  };
 }
 
 export async function newFamilyCode(env: Env): Promise<{ code: string; expiresAt: number; hash: string }> {
@@ -226,17 +223,17 @@ export async function newFamilyCode(env: Env): Promise<{ code: string; expiresAt
   crypto.getRandomValues(bytes);
   const code = [...bytes].map((byte) => alphabet[byte % alphabet.length]).join('');
   const expiresAt = Date.now() + FAMILY_CODE_TTL_MS;
-  return { code, expiresAt, hash: await hmac(env.AUTH_SECRET, code) };
+  return { code, expiresAt, hash: await hmacSha256(env.AUTH_SECRET, code) };
 }
 
 export async function familyCodeHash(env: Env, code: string): Promise<string> {
-  return hmac(env.AUTH_SECRET, code.trim().toUpperCase());
+  return hmacSha256(env.AUTH_SECRET, code.trim().toUpperCase());
 }
 
 export async function createSelectionToken(env: Env, ownerUserId: string): Promise<string> {
   const expiresAt = Date.now() + 5 * 60 * 1000;
   const payload = `${ownerUserId}.${expiresAt}`;
-  return `${payload}.${await hmac(env.AUTH_SECRET, payload)}`;
+  return `${payload}.${await hmacSha256(env.AUTH_SECRET, payload)}`;
 }
 
 export async function verifySelectionToken(env: Env, token: string): Promise<string | null> {
@@ -245,6 +242,6 @@ export async function verifySelectionToken(env: Env, token: string): Promise<str
   const [ownerUserId, expiresRaw, signature] = parts;
   const expiresAt = Number(expiresRaw);
   if (!Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
-  const expected = await hmac(env.AUTH_SECRET, `${ownerUserId}.${expiresAt}`);
+  const expected = await hmacSha256(env.AUTH_SECRET, `${ownerUserId}.${expiresAt}`);
   return constantTimeEqual(expected, signature) ? ownerUserId : null;
 }

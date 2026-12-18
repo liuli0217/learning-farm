@@ -7,6 +7,8 @@ import { addDays } from '../../src/systems/SpacedRepetitionSystem.ts';
 import { isAnswerCorrect, normalizeAnswer } from '../../src/systems/AnswerCheck.ts';
 import { KNOWLEDGE_CARDS } from '../../src/data/knowledgeCards.ts';
 import { newFamilyCode, hashPassword, verifyPassword, createSelectionToken, verifySelectionToken } from '../src/auth.ts';
+import { decryptTotpSecret, encryptTotpSecret, totpCodeForSecret, verifyTotp } from '../src/totp.ts';
+import { sendVerificationEmail } from '../src/mail.ts';
 import type { Env } from '../src/types.ts';
 import type { ReviewLogEntry, SaveData, Subject } from '../../src/systems/types.ts';
 
@@ -154,4 +156,47 @@ test('parent password hashing and selection tokens verify without exposing the s
   const code = await newFamilyCode(env);
   assert.equal(code.code.length, 8);
   assert.ok(code.expiresAt > Date.now());
+});
+
+test('TOTP matches RFC 6238 SHA-1 vectors and secrets are encrypted at rest', async () => {
+  const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+  assert.equal(await totpCodeForSecret(secret, 59_000), '287082');
+  assert.equal(await totpCodeForSecret(secret, 1_111_111_109_000), '081804');
+  assert.equal(await totpCodeForSecret(secret, 1_234_567_890_000), '005924');
+  assert.equal(await verifyTotp(secret, '287082', 59_000), true);
+  assert.equal(await verifyTotp(secret, '287083', 59_000), false);
+
+  const env = { AUTH_SECRET: 'test-secret-with-enough-entropy' } as Env;
+  const encrypted = await encryptTotpSecret(env, secret);
+  assert.notEqual(encrypted.cipher, secret);
+  assert.equal(await decryptTotpSecret(env, encrypted.cipher, encrypted.iv), secret);
+});
+
+test('verification email uses the WazobiaMail request contract', async () => {
+  const originalFetch = globalThis.fetch;
+  let capturedUrl = '';
+  let capturedInit: RequestInit | undefined;
+  globalThis.fetch = async (input, init) => {
+    capturedUrl = String(input);
+    capturedInit = init;
+    return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    await sendVerificationEmail({ WAZOBIA_API_KEY: 'secret-key' } as Env, 'parent@example.com', '123456');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.equal(capturedUrl, 'https://app.wazobiamail.com/api/v1/sending/messages');
+  const headers = capturedInit?.headers as Record<string, string>;
+  assert.equal(headers['X-API-Key'], 'secret-key');
+  assert.equal(headers['Content-Type'], 'application/json');
+  const payload = JSON.parse(String(capturedInit?.body)) as {
+    to: string[];
+    content: { from: string; subject: string; textBody: string };
+  };
+  assert.deepEqual(payload.to, ['parent@example.com']);
+  assert.equal(payload.content.from, 'no-reply@qqbaby.dpdns.org');
+  assert.match(payload.content.subject, /验证码/);
+  assert.match(payload.content.textBody, /123456/);
 });

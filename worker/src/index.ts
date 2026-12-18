@@ -9,12 +9,21 @@ import {
   newId,
   parentFromRequest,
   parseCookies,
-  registerParent,
   revokeParentSession,
   revokeStudentSession,
   studentFromRequest,
   verifySelectionToken,
 } from './auth.ts';
+import {
+  loginWithEmailCode,
+  registerWithEmailCode,
+  startLoginEmailCode,
+  startLoginTotp,
+  startRegistrationEmailCode,
+  startRegistrationTotp,
+  verifyLoginTotp,
+  verifyRegistrationTotp,
+} from './verification.ts';
 import {
   addActiveSeconds,
   approveComprehensive,
@@ -128,7 +137,18 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     if (path === '/api/health') {
-      const required = ['student_profiles', 'student_sessions', 'subject_farms', 'plants', 'card_states', 'family_codes'];
+      const required = [
+        'student_profiles',
+        'student_sessions',
+        'subject_farms',
+        'plants',
+        'card_states',
+        'family_codes',
+        'email_verification_codes',
+        'totp_challenges',
+        'user_authenticators',
+        'user_recovery_codes',
+      ];
       try {
         const found = await env.DB.prepare(
           `SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name IN (${required.map(() => '?').join(',')})`,
@@ -147,18 +167,88 @@ export default {
     }
 
     // --- parent auth -----------------------------------------------------------
-    if (path === '/api/auth/register' && request.method === 'POST') {
+    if (path === '/api/auth/register/code' && request.method === 'POST') {
+      const input = await body<{ email?: string }>(request);
+      if (!input?.email) return json(env, request, { error: '缺少邮箱。' }, 400);
+      const started = await startRegistrationEmailCode(env, request, input.email);
+      if (!started.ok || !started.value) return json(env, request, { error: started.error }, started.status);
+      return json(env, request, started.value);
+    }
+    if (path === '/api/auth/register/totp/start' && request.method === 'POST') {
       const input = await body<{ email?: string; password?: string; consentVersion?: string }>(request);
       if (!input?.email || !input.password || !input.consentVersion) return json(env, request, { error: '缺少注册信息。' }, 400);
-      const created = await registerParent(env, request, input.email, input.password, input.consentVersion);
+      const started = await startRegistrationTotp(env, request, input.email, input.password, input.consentVersion);
+      if (!started.ok || !started.value) return json(env, request, { error: started.error }, started.status);
+      return json(env, request, started.value);
+    }
+    if (path === '/api/auth/register/totp/verify' && request.method === 'POST') {
+      const input = await body<{
+        email?: string;
+        password?: string;
+        consentVersion?: string;
+        challengeId?: string;
+        code?: string;
+      }>(request);
+      if (!input?.email || !input.password || !input.consentVersion || !input.challengeId || !input.code) {
+        return json(env, request, { error: '缺少验证信息。' }, 400);
+      }
+      const created = await verifyRegistrationTotp(
+        env,
+        request,
+        input.email,
+        input.password,
+        input.consentVersion,
+        input.challengeId,
+        input.code,
+      );
       if (!created.ok || !created.value) return json(env, request, { error: created.error }, created.status);
       return json(env, request, { user: created.value.user }, 201, { 'set-cookie': created.value.cookie });
+    }
+    if (path === '/api/auth/register' && request.method === 'POST') {
+      const input = await body<{ email?: string; password?: string; consentVersion?: string; code?: string }>(request);
+      if (!input?.email || !input.password || !input.consentVersion || !input.code) {
+        return json(env, request, { error: '缺少注册信息或验证码。' }, 400);
+      }
+      const created = await registerWithEmailCode(env, request, input.email, input.password, input.consentVersion, input.code);
+      if (!created.ok || !created.value) return json(env, request, { error: created.error }, created.status);
+      return json(env, request, { user: created.value.user }, 201, { 'set-cookie': created.value.cookie });
+    }
+    if (path === '/api/auth/login/code' && request.method === 'POST') {
+      const input = await body<{ email?: string; password?: string }>(request);
+      if (!input?.email || !input.password) return json(env, request, { error: '缺少登录信息。' }, 400);
+      const started = await startLoginEmailCode(env, request, input.email, input.password);
+      if (!started.ok || !started.value) return json(env, request, { error: started.error }, started.status);
+      return json(env, request, started.value);
+    }
+    if (path === '/api/auth/login/verify' && request.method === 'POST') {
+      const input = await body<{ email?: string; password?: string; code?: string }>(request);
+      if (!input?.email || !input.password || !input.code) return json(env, request, { error: '缺少验证信息。' }, 400);
+      const verified = await loginWithEmailCode(env, request, input.email, input.password, input.code);
+      if (!verified.ok || !verified.value) return json(env, request, { error: verified.error }, verified.status);
+      return json(env, request, { user: verified.value.user }, 200, { 'set-cookie': verified.value.cookie });
+    }
+    if (path === '/api/auth/login/totp/start' && request.method === 'POST') {
+      const input = await body<{ email?: string; password?: string }>(request);
+      if (!input?.email || !input.password) return json(env, request, { error: '缺少登录信息。' }, 400);
+      const started = await startLoginTotp(env, request, input.email, input.password);
+      if (!started.ok || !started.value) return json(env, request, { error: started.error }, started.status);
+      return json(env, request, started.value);
+    }
+    if (path === '/api/auth/login/totp/verify' && request.method === 'POST') {
+      const input = await body<{ email?: string; password?: string; challengeId?: string; code?: string }>(request);
+      if (!input?.email || !input.password || !input.challengeId || !input.code) {
+        return json(env, request, { error: '缺少验证信息。' }, 400);
+      }
+      const verified = await verifyLoginTotp(env, request, input.email, input.password, input.challengeId, input.code);
+      if (!verified.ok || !verified.value) return json(env, request, { error: verified.error }, verified.status);
+      return json(env, request, { user: verified.value.user }, 200, { 'set-cookie': verified.value.cookie });
     }
     if (path === '/api/auth/login' && request.method === 'POST') {
       const input = await body<{ email?: string; password?: string }>(request);
       if (!input?.email || !input.password) return notFound(env, request);
       const logged = await loginParent(env, request, input.email, input.password);
       if (!logged.ok || !logged.value) return json(env, request, { error: logged.error }, logged.status);
+      if ('verificationRequired' in logged.value) return json(env, request, logged.value);
       return json(env, request, { user: logged.value.user }, 200, { 'set-cookie': logged.value.cookie });
     }
     if (path === '/api/auth/logout' && request.method === 'POST') {

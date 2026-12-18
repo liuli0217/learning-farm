@@ -21,11 +21,25 @@ export interface Env {
   DB: D1Database;
   AUTH_SECRET: string;
   APP_ORIGIN?: string;
+  WAZOBIA_API_KEY?: string;
+  mailSender?: MailSender;
 }
+
+export interface EmailMessage {
+  to: string;
+  from: string;
+  subject: string;
+  textBody: string;
+}
+
+export type MailSender = (message: EmailMessage) => Promise<void>;
 
 export interface UserRow {
   id: string;
   email: string;
+  email_verified?: number;
+  verified_at?: number | null;
+  verification_method?: string | null;
   role: string;
   consent_version: string;
   consent_timestamp: number;
