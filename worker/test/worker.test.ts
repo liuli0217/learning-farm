@@ -46,6 +46,15 @@ async function register(name: string): Promise<{ cookie: string; email: string }
 
 const stateEnv = env();
 
+test('health check verifies the D1 schema', async () => {
+  const healthy = await worker.fetch(new Request('http://worker/api/health', { headers: { origin: ORIGIN } }), stateEnv);
+  assert.equal(healthy.status, 200);
+  const body = await json<{ ok: boolean; d1: boolean; schemaTables: number }>(healthy);
+  assert.equal(body.ok, true);
+  assert.equal(body.d1, true);
+  assert.equal(body.schemaTables, 6);
+});
+
 test('parent auth, profile ownership, family code, student action, and heartbeat', async () => {
   const parentA = await register('parent-a');
   const created = await worker.fetch(

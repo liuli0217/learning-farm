@@ -127,7 +127,24 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
-    if (path === '/api/health') return json(env, request, { ok: true, time: Date.now() });
+    if (path === '/api/health') {
+      const required = ['student_profiles', 'student_sessions', 'subject_farms', 'plants', 'card_states', 'family_codes'];
+      try {
+        const found = await env.DB.prepare(
+          `SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name IN (${required.map(() => '?').join(',')})`,
+        ).bind(...required).first<{ count: number }>();
+        const count = Number(found?.count ?? 0);
+        return json(env, request, { ok: count === required.length, time: Date.now(), d1: true, schemaTables: count }, count === required.length ? 200 : 503);
+      } catch (error) {
+        console.error('D1 health check failed', error);
+        return json(env, request, {
+          ok: false,
+          time: Date.now(),
+          d1: false,
+          error: 'D1 unavailable',
+        }, 503);
+      }
+    }
 
     // --- parent auth -----------------------------------------------------------
     if (path === '/api/auth/register' && request.method === 'POST') {

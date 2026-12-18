@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { bootGame, gameContext } from './game/main';
 import { saveSystem } from './systems/SaveSystem';
 import { runScreenshot, runSelfTest } from './game/driver';
-import { apiClient } from './api/client';
+import { ApiClientError, apiClient } from './api/client';
 import { startActionSync, type ActionSyncHandle } from './api/sync';
 import { AuthScreen, avatarEmoji } from './pages/AuthScreen';
 import { ParentDashboard } from './pages/ParentDashboard';
@@ -17,8 +17,15 @@ type Screen =
   | { kind: 'loading'; message: string }
   | { kind: 'auth' }
   | { kind: 'parent'; user: ParentUser }
-  | { kind: 'game'; profile: StudentProfile; state: SaveData; revision: number; readOnly: boolean }
+  | { kind: 'game'; profile: StudentProfile; state: SaveData; revision: number; readOnly: boolean; offlineReason?: string }
   | { kind: 'error'; message: string };
+
+function requestFailure(error: unknown): string {
+  if (error instanceof ApiClientError) {
+    return `服务器返回 HTTP ${error.status}${error.message ? `：${error.message}` : ''}`;
+  }
+  return '网络连接中断或 API 暂时不可访问';
+}
 
 export default function App(): JSX.Element {
   return DRIVER ? <DriverGame /> : <SessionApp />;
@@ -31,12 +38,12 @@ function SessionApp(): JSX.Element {
     void bootstrap();
   }, []);
 
-  const loadStudent = async (profile: StudentProfile, readOnly = false, cached?: SaveData) => {
+  const loadStudent = async (profile: StudentProfile, readOnly = false, cached?: SaveData, offlineReason?: string) => {
     saveSystem.useProfile(profile.id);
     saveSystem.rememberOfflineProfile(profile);
     if (readOnly && cached) {
       saveSystem.save(cached);
-      setScreen({ kind: 'game', profile, state: cached, revision: 0, readOnly: true });
+      setScreen({ kind: 'game', profile, state: cached, revision: 0, readOnly: true, offlineReason });
       return;
     }
     setScreen({ kind: 'loading', message: '正在读取农场存档…' });
@@ -49,9 +56,9 @@ function SessionApp(): JSX.Element {
       if (cachedProfile?.id === profile.id && saveSystem.hasProfileCache(profile.id)) {
         saveSystem.useProfile(profile.id);
         const data = saveSystem.load();
-        setScreen({ kind: 'game', profile: cachedProfile, state: data, revision: 0, readOnly: true });
+        setScreen({ kind: 'game', profile: cachedProfile, state: data, revision: 0, readOnly: true, offlineReason: requestFailure(error) });
       } else {
-        setScreen({ kind: 'error', message: error instanceof Error ? error.message : '无法读取学生存档。' });
+        setScreen({ kind: 'error', message: `无法读取学生存档：${requestFailure(error)}` });
       }
     }
   };
@@ -63,9 +70,9 @@ function SessionApp(): JSX.Element {
         setScreen({ kind: 'parent', user: parent.user });
         return;
       }
-    } catch {
-      if (await tryOffline()) return;
-      setScreen({ kind: 'error', message: '无法连接服务器。请检查网络后重试。' });
+    } catch (error) {
+      if (await tryOffline(requestFailure(error))) return;
+      setScreen({ kind: 'error', message: `无法连接服务器：${requestFailure(error)}` });
       return;
     }
 
@@ -77,16 +84,16 @@ function SessionApp(): JSX.Element {
       }
       setScreen({ kind: 'auth' });
     } catch (error) {
-      if (!(await tryOffline())) {
-        setScreen({ kind: 'error', message: error instanceof Error ? error.message : '无法连接服务器。' });
+      if (!(await tryOffline(requestFailure(error)))) {
+        setScreen({ kind: 'error', message: `无法连接服务器：${requestFailure(error)}` });
       }
     }
   }
 
-  async function tryOffline(): Promise<boolean> {
+  async function tryOffline(reason: string): Promise<boolean> {
     const profile = saveSystem.loadOfflineProfile<StudentProfile>();
     if (!profile || !saveSystem.hasProfileCache(profile.id)) return false;
-    await loadStudent(profile, true);
+    await loadStudent(profile, true, undefined, reason);
     return true;
   }
 
@@ -123,6 +130,7 @@ function SessionApp(): JSX.Element {
         state={screen.state}
         revision={screen.revision}
         readOnly={screen.readOnly}
+        offlineReason={screen.offlineReason}
         onExit={leaveStudent}
       />
     );
@@ -143,12 +151,14 @@ function RemoteGame({
   state,
   revision,
   readOnly,
+  offlineReason,
   onExit,
 }: {
   profile: StudentProfile;
   state: SaveData;
   revision: number;
   readOnly: boolean;
+  offlineReason?: string;
   onExit(): void;
 }): JSX.Element {
   const holder = useRef<HTMLDivElement>(null);
@@ -239,7 +249,13 @@ function RemoteGame({
         </div>
       ) : null}
       {offline && !conflict ? (
-        <div className="notice">当前离线，只能查看缓存内容；不会排队写入，也不会覆盖云端存档。</div>
+        <div className="notice">
+          <span>
+            当前离线，只能查看缓存内容；不会排队写入，也不会覆盖云端存档。
+            {offlineReason ? `（${offlineReason}）` : ''}
+          </span>
+          <button className="small-button" onClick={() => window.location.reload()}>重新连接</button>
+        </div>
       ) : null}
       {ratio >= 0.8 ? (
         <div className={`notice ${ratio >= 1 ? 'error' : 'warn'}`}>

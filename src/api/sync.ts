@@ -47,7 +47,8 @@ export function startActionSync(
           } else {
             stopped = true;
             queue.length = 0;
-            onOffline('连接中断，本次操作可能没有保存。恢复网络后请刷新云端存档。');
+            const reason = error instanceof ApiClientError ? `HTTP ${error.status}：${error.message}` : '网络连接中断';
+            onOffline(`同步失败（${reason}），本次操作可能没有保存。恢复网络后请刷新云端存档。`);
           }
           return;
         }

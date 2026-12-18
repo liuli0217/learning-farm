@@ -31,6 +31,11 @@ const GAP_X = 34;
 const GAP_Y = 40;
 const GRID_TOP = 196;
 const GRID_LEFT = 400 - (COLUMNS * PLOT_W + (COLUMNS - 1) * GAP_X) / 2;
+const BADGE_X = 468;
+const BADGE_Y = 17;
+const BADGE_W = 132;
+const BADGE_H = 48;
+const BADGE_CENTER = BADGE_X + BADGE_W / 2;
 
 /**
  * FarmScene: the farm itself. It draws the store and turns clicks and keys into store
@@ -168,13 +173,13 @@ export class FarmScene extends Phaser.Scene {
     const info = subjectInfo(this.store.subject);
     g.clear();
     g.fillStyle(0xffffff, 0.9);
-    g.fillRoundedRect(322, 17, 132, 48, 12);
+    g.fillRoundedRect(BADGE_X, BADGE_Y, BADGE_W, BADGE_H, 12);
     g.lineStyle(3, info.accent, 0.9);
-    g.strokeRoundedRect(322, 17, 132, 48, 12);
+    g.strokeRoundedRect(BADGE_X, BADGE_Y, BADGE_W, BADGE_H, 12);
     g.fillStyle(info.ground, 1);
-    g.fillCircle(340, 41, 8);
+    g.fillCircle(BADGE_X + 18, BADGE_Y + 24, 8);
     g.fillStyle(info.petal, 1);
-    g.fillCircle(340, 41, 4);
+    g.fillCircle(BADGE_X + 18, BADGE_Y + 24, 4);
   }
 
   private drawHud(): void {
@@ -190,9 +195,9 @@ export class FarmScene extends Phaser.Scene {
       coins: label(this, 64, 41, '60', 24, C.ink, { fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(51),
       seeds: label(this, 156, 41, '3', 24, C.ink, { fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(51),
       day: label(this, 268, 41, '第 1 天', 22, C.inkSoft).setOrigin(0, 0.5).setDepth(51),
-      todo: label(this, 470, 32, '', 17, C.inkSoft).setOrigin(0, 0.5).setDepth(51),
-      total: label(this, 470, 52, '', 15, C.inkSoft).setOrigin(0, 0.5).setDepth(51),
-      level: label(this, 388, 41, 'Lv.1', 22, C.ink, { fontStyle: 'bold' }).setOrigin(0.5).setDepth(51),
+      todo: label(this, 24, 82, '', 16, C.inkSoft).setOrigin(0, 0.5).setDepth(51),
+      total: label(this, 24, 101, '', 14, C.inkSoft).setOrigin(0, 0.5).setDepth(51),
+      level: label(this, BADGE_CENTER, 41, 'Lv.1', 22, C.ink, { fontStyle: 'bold' }).setOrigin(0.5).setDepth(51),
     };
     this.add.image(142, 41, 'seedbag').setDepth(51);
 
@@ -201,7 +206,7 @@ export class FarmScene extends Phaser.Scene {
     this.badgeGfx = this.add.graphics().setDepth(51);
     this.drawBadge();
     this.add
-      .text(388, 58, '', { fontSize: '11px', color: '#8a7c6a' })
+      .text(BADGE_CENTER, 58, '', { fontSize: '11px', color: '#8a7c6a' })
       .setOrigin(0.5, 0)
       .setDepth(51)
       .setName('subjectHint');
