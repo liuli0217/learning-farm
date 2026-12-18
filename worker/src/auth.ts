@@ -1,4 +1,5 @@
 import type { Env, ProfileRow, UserRow } from './types.ts';
+import type { ParentUser } from '../../shared/contracts.ts';
 
 const enc = new TextEncoder();
 const PARENT_COOKIE = 'farm_parent';
@@ -15,7 +16,7 @@ export interface AuthResult<T> {
   error?: string;
 }
 
-export type ParentLogin = { user: UserRow; cookie: string } | { verificationRequired: true; email: string };
+export type ParentLogin = { user: ParentUser; cookie: string } | { verificationRequired: true; email: string };
 
 function b64url(bytes: Uint8Array): string {
   let binary = '';
@@ -63,16 +64,12 @@ export function isValidEmail(email: string): boolean {
   return /^\S+@\S+\.\S+$/.test(email);
 }
 
-export function publicUser(user: UserRow): UserRow {
+export function publicUser(user: UserRow): ParentUser {
   return {
     id: user.id,
     email: user.email,
-    email_verified: user.email_verified,
-    verified_at: user.verified_at,
-    verification_method: user.verification_method,
-    role: user.role,
-    consent_version: user.consent_version,
-    consent_timestamp: user.consent_timestamp,
+    consentVersion: user.consent_version,
+    consentTimestamp: user.consent_timestamp,
   };
 }
 

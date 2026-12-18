@@ -160,7 +160,7 @@ test('parent auth, profile ownership, family code, student action, and heartbeat
   assert.equal(unauthorizedState.status, 404);
 
   const cultivateAction = {
-    actionId: 'act-cultivate-1',
+    id: 'act-cultivate-1',
     expectedRevision: 0,
     type: 'cultivate',
     payload: { subject: 'math' },
@@ -346,6 +346,9 @@ test('registration verifies the email code before creating the parent account', 
   );
   assert.equal(created.status, 201);
   assert.ok(cookie(created, 'farm_parent'));
+  const createdUser = await json<{ user: { consentVersion: string; consentTimestamp: number } }>(created);
+  assert.equal(createdUser.user.consentVersion, 'parent-terms-test');
+  assert.equal(typeof createdUser.user.consentTimestamp, 'number');
   const user = await stateEnv.DB.prepare(
     'SELECT email_verified, verified_at, verification_method FROM "user" WHERE email = ?',
   ).bind(email).first<{ email_verified: number; verified_at: number; verification_method: string }>();

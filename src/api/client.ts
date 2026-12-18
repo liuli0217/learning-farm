@@ -136,7 +136,12 @@ export const apiClient = {
   submitAction: (action: StudentAction, expectedRevision: number) =>
     api<StudentActionResponse<SaveData>>('/api/student/actions', {
       method: 'POST',
-      body: JSON.stringify({ ...action, expectedRevision }),
+      body: JSON.stringify({
+        actionId: action.id,
+        type: action.type,
+        payload: action.payload,
+        expectedRevision,
+      }),
     }),
   heartbeat: (seconds: number) =>
     api<{ dailySeconds: number; limitSeconds: number }>('/api/student/heartbeat', {

@@ -1,4 +1,5 @@
 import type { Env, UserRow } from './types.ts';
+import type { ParentUser } from '../../shared/contracts.ts';
 import {
   type AuthResult,
   constantTimeEqual,
@@ -67,7 +68,7 @@ export interface TotpSetup {
 }
 
 interface VerifiedParent {
-  user: UserRow;
+  user: ParentUser;
   cookie: string;
 }
 

@@ -9,6 +9,7 @@ import {
   newId,
   parentFromRequest,
   parseCookies,
+  publicUser,
   revokeParentSession,
   revokeStudentSession,
   studentFromRequest,
@@ -257,7 +258,7 @@ export default {
     }
     if (path === '/api/auth/session' && request.method === 'GET') {
       const user = await parentFromRequest(env, request);
-      return user ? json(env, request, { user }) : json(env, request, { user: null });
+      return json(env, request, { user: user ? publicUser(user) : null });
     }
 
     // --- parent profiles -------------------------------------------------------
@@ -457,10 +458,17 @@ export default {
     if (path === '/api/student/actions' && request.method === 'POST') {
       const profile = await studentFromRequest(env, request);
       if (!profile) return notFound(env, request);
-      const input = await body<{ actionId?: string; expectedRevision?: number; type?: string; payload?: Record<string, unknown> }>(request);
-      if (!input?.actionId || !input.type) return json(env, request, { error: '缺少动作。' }, 400);
+      const input = await body<{
+        id?: string;
+        actionId?: string;
+        expectedRevision?: number;
+        type?: string;
+        payload?: Record<string, unknown>;
+      }>(request);
+      const actionId = input?.actionId ?? input?.id;
+      if (!actionId || !input?.type) return json(env, request, { error: '缺少动作。' }, 400);
       const outcome = await performStudentAction(env, profile, {
-        actionId: input.actionId,
+        actionId,
         expectedRevision: input.expectedRevision,
         type: input.type,
         payload: input.payload ?? {},
